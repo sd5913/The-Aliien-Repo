@@ -1,10 +1,6 @@
 export default {
   "auth.emailInvalid": "请输入有效的邮箱地址，例如 name@example.com。",
   "auth.emailHint": "请使用可正常收信的邮箱，验证码邮件可能进入垃圾邮件文件夹。",
-  "home.recentPagination": "最近投票分页",
-  "home.previousPage": "上一页",
-  "home.nextPage": "下一页",
-  "home.pageNumber": "第 {page} 页",
   "feedback.title": "问题反馈",
   "feedback.intro": "哪里不太对劲？",
   "feedback.introBody": "告诉我们遇到的问题，一起让 BothPls 更好用。",

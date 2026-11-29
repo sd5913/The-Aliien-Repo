@@ -1,10 +1,6 @@
 export default {
   "auth.emailInvalid": "Enter a valid email address, such as name@example.com.",
   "auth.emailHint": "Use an email address you can access. The verification email may arrive in your spam or junk folder.",
-  "home.recentPagination": "Recent poll pages",
-  "home.previousPage": "Previous",
-  "home.nextPage": "Next",
-  "home.pageNumber": "Page {page}",
   "feedback.title": "Report a problem",
   "feedback.intro": "Something not quite right?",
   "feedback.introBody": "Tell us what happened. Help make BothPls a little better.",

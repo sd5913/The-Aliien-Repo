@@ -34,7 +34,7 @@ function metaChanged(current: Poll, updated: Poll): boolean {
 }
 
 type PollQuery =
-  | { recent: true; page?: number }
+  | { recent: true }
   | { square: true }
   | { owned: true; ownedFilter?: "active" | "ended" }
   | { voted: true; votedFilter?: "active" | "ended" }
@@ -42,7 +42,6 @@ type PollQuery =
 
 export function usePolls(query: PollQuery) {
   const recent = "recent" in query;
-  const recentPageIndex = "recent" in query ? query.page ?? 0 : 0;
   const square = "square" in query;
   const owned = "owned" in query;
   const ownedFilter = "owned" in query ? query.ownedFilter : undefined;
@@ -66,19 +65,30 @@ export function usePolls(query: PollQuery) {
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
   const loadedCount = useRef(0);
+  const recentPagesLoaded = useRef(0);
+  const recentRefreshSequence = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
     const sequence = ++requestSequence.current;
     const revision = version.current;
+    if (recent) recentRefreshSequence.current = sequence;
     try {
       const page = owned && user?.id ? await fetchOwnedPollsPage(user.id, 0, ownedFilter) : null;
       const votedPage = voted && participant ? await fetchVotedPollsPage(participant, votedFilter) : null;
       let data = page?.polls ?? [];
       let nextHasMore = page?.hasMore ?? false;
+      let pagesLoaded = 0;
       if (votedPage) { data = votedPage.polls; nextHasMore = votedPage.hasMore; }
       if (recent) {
-        const recentPage = await fetchRecentPolls(user?.id, recentPageIndex);
-        data = recentPage.polls; nextHasMore = recentPage.hasMore;
+        const pagesToRefresh = Math.max(1, recentPagesLoaded.current);
+        do {
+          const recentPage = await fetchRecentPolls(user?.id, pagesLoaded);
+          if (!mounted.current || sequence !== requestSequence.current || revision !== version.current) return;
+          data.push(...recentPage.polls);
+          nextHasMore = recentPage.hasMore;
+          pagesLoaded++;
+        } while (nextHasMore && pagesLoaded < pagesToRefresh);
+        data = [...new Map(data.map(poll => [poll.id, poll])).values()];
       }
       if (square) {
         const squarePage = await fetchSquarePolls(participant, 0, SQUARE_POLL_PAGE_SIZE);
@@ -90,25 +100,30 @@ export function usePolls(query: PollQuery) {
         nextHasMore = false;
       }
       if (!mounted.current || sequence !== requestSequence.current || revision !== version.current) return;
+      if (recent) recentPagesLoaded.current = pagesLoaded;
       pollsRef.current = data; loadedCount.current = data.length; setPolls(data); setHasMore(nextHasMore); setError(null); setSyncError(false); initialized.current = true;
     } catch (cause) {
       if (!mounted.current || sequence !== requestSequence.current) return;
       if (!initialized.current) setError(cause instanceof Error ? cause : new Error(String(cause)));
       else setSyncError(true);
     } finally {
+      if (recentRefreshSequence.current === sequence) recentRefreshSequence.current = null;
       if (mounted.current && sequence === requestSequence.current) setLoading(false);
     }
-  }, [accountId, recent, recentPageIndex, square, owned, ownedFilter, voted, votedFilter, participant, pollId, metadataOnly]);
+  }, [accountId, recent, square, owned, ownedFilter, voted, votedFilter, participant, pollId, metadataOnly]);
 
   const loadMore = useCallback(async () => {
-    if (!hasMore || loadingMoreRef.current || loading) return;
+    if (!hasMore || loadingMoreRef.current || loading || recentRefreshSequence.current !== null) return;
     loadingMoreRef.current = true; setLoadingMore(true);
     const sequence = requestSequence.current;
     const revision = version.current;
     try {
       let next: Poll[] = [];
       let nextHasMore = false;
-      if (owned && user?.id) {
+      if (recent && user?.id) {
+        const page = await fetchRecentPolls(user.id, recentPagesLoaded.current);
+        next = page.polls; nextHasMore = page.hasMore;
+      } else if (owned && user?.id) {
         const page = await fetchOwnedPollsPage(user.id, loadedCount.current, ownedFilter);
         next = page.polls; nextHasMore = page.hasMore;
       } else if (square) {
@@ -116,6 +131,7 @@ export function usePolls(query: PollQuery) {
         next = page.polls; nextHasMore = page.hasMore;
       }
       if (!mounted.current || sequence !== requestSequence.current || revision !== version.current) return;
+      if (recent) recentPagesLoaded.current++;
       const merged = [...pollsRef.current, ...next.filter((poll) => !pollsRef.current.some((existing) => existing.id === poll.id))];
       loadedCount.current = merged.length; pollsRef.current = merged; setPolls(merged); setHasMore(nextHasMore); setSyncError(false);
     } catch {
@@ -127,7 +143,7 @@ export function usePolls(query: PollQuery) {
 
   useEffect(() => {
     mounted.current = true; initialized.current = false; setLoading(true);
-    pollsRef.current = []; loadedCount.current = 0; setPolls([]); setHasMore(false);
+    pollsRef.current = []; loadedCount.current = 0; recentPagesLoaded.current = 0; setPolls([]); setHasMore(false);
     void refresh();
     const check = () => { if (!document.hidden && navigator.onLine) void refresh(); };
     const timer = pollId ? window.setInterval(check, 10000) : undefined;

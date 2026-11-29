@@ -48,9 +48,8 @@ function RetryIconButton({ onClick }: { onClick: () => void }) {
 
 export function HomePage() {
   const { t, locale, setLocale } = useLocale();
-  const [recentPage, setRecentPage] = useState(0);
-  const { polls, loading, error, syncError, refresh, removePoll, updatePoll, hasMore } =
-    usePolls({ recent: true, page: recentPage });
+  const { polls, loading, error, syncError, refresh, removePoll, updatePoll, hasMore, loadingMore, loadMore } =
+    usePolls({ recent: true });
   const {
     polls: squarePolls,
     loading: squareLoading,
@@ -64,24 +63,16 @@ export function HomePage() {
     loadMore: loadMoreSquare,
   } = usePolls({ square: true });
   const squareLoadMoreRef = useRef<HTMLDivElement>(null);
+  const recentLoadMoreRef = useRef<HTMLDivElement>(null);
   const pollListStartRef = useRef<HTMLDivElement>(null);
   const pollTabsRef = useRef<HTMLDivElement>(null);
   const squarePanelRef = useRef<HTMLElement>(null);
   const recentPanelRef = useRef<HTMLElement>(null);
-  const lastScrolledPage = useRef(0);
   const [expandedPollId, setExpandedPollId] = useState<string | null>(null);
   const [ending, setEnding] = useState<Poll | null>(null);
   const [deleting, setDeleting] = useState<Poll | null>(null);
   const [toast, setToast] = useState<MessageKey | "">("");
   const { user: accountUser, loading: accountLoading } = useAccount();
-  useEffect(() => { setRecentPage(0); }, [accountUser?.id]);
-  useEffect(() => {
-    if (loading || lastScrolledPage.current === recentPage) return;
-    lastScrolledPage.current = recentPage;
-    if (!recentPanelRef.current?.hidden) {
-      scrollToPollList(pollListStartRef.current);
-    }
-  }, [recentPage, loading]);
   const [bannerVisible, setBannerVisible] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(() => {
     try {
@@ -148,14 +139,16 @@ export function HomePage() {
   }, [accountLoading, accountUser, bannerDismissed]);
 
   useEffect(() => {
-    const ref = squareLoadMoreRef.current;
-    if (tab !== "square" || !squareHasMore || squareLoadingMore || squareSyncError || !ref) return;
+    const squareActive = tab === "square";
+    const target = squareActive ? squareLoadMoreRef.current : recentLoadMoreRef.current;
+    if (!target || (squareActive ? !squareHasMore || squareLoadingMore || squareSyncError : !hasMore || loadingMore || syncError)) return;
+    const loadActiveFeed = squareActive ? loadMoreSquare : loadMore;
     const observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting) void loadMoreSquare();
-    }, { rootMargin: "300px" });
-    observer.observe(ref);
+      if (entries[0]?.isIntersecting) void loadActiveFeed();
+    }, { root: target.closest("main"), rootMargin: "0px 0px 300px" });
+    observer.observe(target);
     return () => observer.disconnect();
-  }, [tab, squareHasMore, squareLoadingMore, squareSyncError, loadMoreSquare]);
+  }, [tab, squareHasMore, squareLoadingMore, squareSyncError, loadMoreSquare, hasMore, loadingMore, syncError, loadMore, polls]);
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -477,6 +470,20 @@ export function HomePage() {
                 />
               ))}
             </div>
+            {hasMore && (
+              <div ref={recentLoadMoreRef} className="my-poll-load-more">
+                {loadingMore ? (
+                  <span className="loading-inline">
+                    <LoadingSpinner />
+                    <span>{t("poll.moreLoading")}</span>
+                  </span>
+                ) : (
+                  <button type="button" className="button-soft" onClick={() => void loadMore()}>
+                    {t("poll.more")}
+                  </button>
+                )}
+              </div>
+            )}
             {syncError && (
               <p className="settings-feedback" role="status">
                 {t("home.recentLoadFailed")}
@@ -510,11 +517,6 @@ export function HomePage() {
             </Link>
           </div>
         )}
-        {accountUser && (recentPage > 0 || hasMore) && <nav className="recent-pagination" aria-label={t("home.recentPagination")}>
-          <button type="button" className="button-soft" disabled={loading || recentPage === 0} onClick={() => setRecentPage(page => page - 1)}>{t("home.previousPage")}</button>
-          <span aria-live="polite">{t("home.pageNumber", { page: recentPage + 1 })}</span>
-          <button type="button" className="button-soft" disabled={loading || !hasMore || Boolean(error)} onClick={() => setRecentPage(page => page + 1)}>{t("home.nextPage")}</button>
-        </nav>}
       </section>
       {showBackToTop && (
         <button

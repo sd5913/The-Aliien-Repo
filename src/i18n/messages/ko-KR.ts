@@ -1,10 +1,6 @@
 export default {
   "auth.emailInvalid": "name@example.com처럼 올바른 이메일 주소를 입력해 주세요.",
   "auth.emailHint": "메일을 받을 수 있는 이메일을 사용해 주세요. 인증 메일이 스팸 메일함으로 분류될 수 있어요.",
-  "home.recentPagination": "최근 투표 페이지",
-  "home.previousPage": "이전",
-  "home.nextPage": "다음",
-  "home.pageNumber": "{page} 페이지",
   "feedback.title": "문제 신고",
   "feedback.intro": "어떤 문제가 있었나요?",
   "feedback.introBody": "겪으신 문제를 알려 주세요. 더 나은 BothPls를 함께 만들어요.",
