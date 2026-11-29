@@ -20,6 +20,15 @@ const AUTH_BANNER_DISMISSED_KEY = "bothpls:home-auth-banner:dismissed-at";
 const AUTH_BANNER_DISMISSAL_MS = 7 * 24 * 60 * 60 * 1000;
 const BACK_TO_TOP_CARD_COUNT = 5;
 
+function scrollToPollList(start: HTMLElement | null, behavior: ScrollBehavior = "instant") {
+  const scrollArea = start?.closest("main");
+  if (!start || !scrollArea) return;
+  scrollArea.scrollTo({
+    top: scrollArea.scrollTop + start.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top,
+    behavior,
+  });
+}
+
 function RetryIconButton({ onClick }: { onClick: () => void }) {
   const { t } = useLocale();
   return (
@@ -70,7 +79,7 @@ export function HomePage() {
     if (loading || lastScrolledPage.current === recentPage) return;
     lastScrolledPage.current = recentPage;
     if (!recentPanelRef.current?.hidden) {
-      pollListStartRef.current?.scrollIntoView({ block: "start" });
+      scrollToPollList(pollListStartRef.current);
     }
   }, [recentPage, loading]);
   const [bannerVisible, setBannerVisible] = useState(false);
@@ -97,14 +106,16 @@ export function HomePage() {
     const panel = tab === "square" ? squarePanelRef.current : recentPanelRef.current;
     const list = panel?.querySelector(".poll-card-list");
     const thresholdCard = list?.children[BACK_TO_TOP_CARD_COUNT - 1];
-    if (!tabs || !scrollArea || !list || !thresholdCard) {
+    const start = pollListStartRef.current;
+    if (!scrollArea || !start || !list || !thresholdCard) {
       setShowBackToTop(false);
       return;
     }
 
     const update = () => {
-      const visibleBottom = scrollArea.getBoundingClientRect().bottom - parseFloat(getComputedStyle(scrollArea).paddingBottom);
-      setShowBackToTop(thresholdCard.getBoundingClientRect().bottom <= visibleBottom);
+      const bounds = scrollArea.getBoundingClientRect();
+      const visibleBottom = bounds.bottom - parseFloat(getComputedStyle(scrollArea).paddingBottom);
+      setShowBackToTop(start.getBoundingClientRect().top < bounds.top - 1 && thresholdCard.getBoundingClientRect().bottom <= visibleBottom);
     };
     update();
     scrollArea.addEventListener("scroll", update, { passive: true });
@@ -121,7 +132,7 @@ export function HomePage() {
     const start = pollListStartRef.current;
     const tabs = pollTabsRef.current;
     if (next !== tab && start && tabs && start.getBoundingClientRect().top < tabs.getBoundingClientRect().top) {
-      start.scrollIntoView({ block: "start" });
+      scrollToPollList(start);
       setShowBackToTop(false);
     }
     setTab(next);
@@ -513,8 +524,8 @@ export function HomePage() {
           title={t("home.backToTop")}
           onClick={() => {
             const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            pollListStartRef.current?.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
             pollTabsRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+            scrollToPollList(pollListStartRef.current, reduceMotion ? "instant" : "smooth");
           }}
         >
           <AppIcon name="chevronUp" size={22} />

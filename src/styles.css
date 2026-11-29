@@ -258,6 +258,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .filter-tabs button { flex: 1; height: 34px; border: 0; border-radius: 999px; background: transparent; color: #8e6ab3; font-size: 11px; font-weight: 700; cursor: pointer; }
 .filter-tabs button.active { color: #fff; background: linear-gradient(100deg, #7c3aed, #a855f7); box-shadow: 0 4px 10px #7c3aed33; }
 .home-poll-tabs { position: sticky; top: 0; z-index: 3; -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+.home-poll-tabs ~ [role="tabpanel"] { min-height: calc(100% - 60px); }
 .home-back-to-top { position: absolute; z-index: 4; right: 22px; bottom: calc(112px + env(safe-area-inset-bottom)); width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 50%; background: #f5edff; box-shadow: 0 4px 14px #7c3aed33; cursor: pointer; }
 .home-back-to-top .app-icon { filter: invert(24%) sepia(75%) saturate(3926%) hue-rotate(256deg) brightness(94%) contrast(98%); }
 .home-back-to-top:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }

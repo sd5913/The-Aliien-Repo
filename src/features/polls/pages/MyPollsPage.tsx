@@ -149,15 +149,15 @@ function MyPollCard({
     <div className={`swipe-card${expanded ? " swipe-card-expanded" : ""}`}>
       <div className="swipe-actions" style={{ clipPath: `inset(0 0 0 calc(100% + ${offset}px))`, transition: dragOffset === null ? undefined : "none" }} aria-label={t("poll.actions")} aria-hidden={!expanded}>
         <button className="swipe-action swipe-edit" disabled={!isPollOpen(poll)} tabIndex={expanded ? 0 : -1} onClick={() => { onExpand(false); navigate(`/create?id=${poll.id}&returnTo=${encodeURIComponent("/settings")}`); }}>
-          <AppIcon name="edit" size={20} />
+          <AppIcon name="edit" size={20} inheritColor />
           <span>{t("common.edit")}</span>
         </button>
         <button className="swipe-action swipe-delete" tabIndex={expanded ? 0 : -1} onClick={() => { onExpand(false); onDelete(poll); }}>
-          <AppIcon name="bin" size={20} />
+          <AppIcon name="bin" size={20} inheritColor />
           <span>{t("common.delete")}</span>
         </button>
         <button className="swipe-action swipe-end" tabIndex={expanded ? 0 : -1} onClick={() => { onExpand(false); onEnd(poll); }} disabled={!isPollOpen(poll)}>
-          <AppIcon name="finished" size={20} />
+          <AppIcon name="finished" size={20} inheritColor />
           <span>{t("poll.endShort")}</span>
         </button>
       </div>
