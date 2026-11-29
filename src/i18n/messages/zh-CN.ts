@@ -149,6 +149,7 @@ export default {
   "home.closeAuthPrompt": "关闭注册提示",
   "home.authForGuest": "现在就加入 BothPls，和朋友一起做决定。",
   "home.pollList": "投票列表",
+  "home.backToTop": "返回投票列表顶部",
   "home.tabRecent": "最近",
   "home.tabSquare": "广场",
   "home.recentLoadFailed": "投票加载失败，请稍后重试。",

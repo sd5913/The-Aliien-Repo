@@ -257,6 +257,10 @@ h1, h2, h3 { color: var(--deep-purple); }
 .filter-tabs { display: flex; gap: 8px; margin-bottom: 16px; padding: 5px; border-radius: 999px; background: #ffffff86; }
 .filter-tabs button { flex: 1; height: 34px; border: 0; border-radius: 999px; background: transparent; color: #8e6ab3; font-size: 11px; font-weight: 700; cursor: pointer; }
 .filter-tabs button.active { color: #fff; background: linear-gradient(100deg, #7c3aed, #a855f7); box-shadow: 0 4px 10px #7c3aed33; }
+.home-poll-tabs { position: sticky; top: 0; z-index: 3; -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+.home-back-to-top { position: absolute; z-index: 4; right: 22px; bottom: calc(112px + env(safe-area-inset-bottom)); width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 50%; background: #f5edff; box-shadow: 0 4px 14px #7c3aed33; cursor: pointer; }
+.home-back-to-top .app-icon { filter: invert(24%) sepia(75%) saturate(3926%) hue-rotate(256deg) brightness(94%) contrast(98%); }
+.home-back-to-top:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
 .swipe-card { position: relative; border-radius: 10px; overflow: hidden; background: transparent; touch-action: pan-y; filter: drop-shadow(0 0 1px #50346765); }
 .swipe-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; width: 192px; transition: clip-path .24s ease-out; }
 .swipe-action { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 8px 3px; border: 0; color: #5b21b6; font-size: 11px; font-weight: 800; cursor: pointer; }

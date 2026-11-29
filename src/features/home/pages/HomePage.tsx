@@ -18,6 +18,7 @@ import type { Poll } from "../../../types/poll";
 
 const AUTH_BANNER_DISMISSED_KEY = "bothpls:home-auth-banner:dismissed-at";
 const AUTH_BANNER_DISMISSAL_MS = 7 * 24 * 60 * 60 * 1000;
+const BACK_TO_TOP_CARD_COUNT = 10;
 
 function RetryIconButton({ onClick }: { onClick: () => void }) {
   const { t } = useLocale();
@@ -54,6 +55,9 @@ export function HomePage() {
     loadMore: loadMoreSquare,
   } = usePolls({ square: true });
   const squareLoadMoreRef = useRef<HTMLDivElement>(null);
+  const pollListStartRef = useRef<HTMLDivElement>(null);
+  const pollTabsRef = useRef<HTMLDivElement>(null);
+  const squarePanelRef = useRef<HTMLElement>(null);
   const recentPanelRef = useRef<HTMLElement>(null);
   const lastScrolledPage = useRef(0);
   const [expandedPollId, setExpandedPollId] = useState<string | null>(null);
@@ -65,7 +69,9 @@ export function HomePage() {
   useEffect(() => {
     if (loading || lastScrolledPage.current === recentPage) return;
     lastScrolledPage.current = recentPage;
-    recentPanelRef.current?.scrollIntoView({ block: "start" });
+    if (!recentPanelRef.current?.hidden) {
+      pollListStartRef.current?.scrollIntoView({ block: "start" });
+    }
   }, [recentPage, loading]);
   const [bannerVisible, setBannerVisible] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(() => {
@@ -83,6 +89,44 @@ export function HomePage() {
   const recent = accountUser ? polls : [];
   const [tab, setTab] = useState<"recent" | "square">("square");
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const tabs = pollTabsRef.current;
+    const scrollArea = tabs?.closest("main");
+    const panel = tab === "square" ? squarePanelRef.current : recentPanelRef.current;
+    const list = panel?.querySelector(".poll-card-list");
+    const thresholdCard = list?.children[BACK_TO_TOP_CARD_COUNT - 1];
+    if (!tabs || !scrollArea || !list || !thresholdCard) {
+      setShowBackToTop(false);
+      return;
+    }
+
+    const update = () => {
+      const visibleBottom = scrollArea.getBoundingClientRect().bottom - parseFloat(getComputedStyle(scrollArea).paddingBottom);
+      setShowBackToTop(thresholdCard.getBoundingClientRect().bottom <= visibleBottom);
+    };
+    update();
+    scrollArea.addEventListener("scroll", update, { passive: true });
+    const resizeObserver = new ResizeObserver(update);
+    resizeObserver.observe(list);
+    resizeObserver.observe(scrollArea);
+    return () => {
+      scrollArea.removeEventListener("scroll", update);
+      resizeObserver.disconnect();
+    };
+  }, [tab, squarePolls, polls, loading, squareLoading, error, squareError, accountUser?.id]);
+
+  function selectTab(next: "recent" | "square") {
+    const start = pollListStartRef.current;
+    const tabs = pollTabsRef.current;
+    if (next !== tab && start && tabs && start.getBoundingClientRect().top < tabs.getBoundingClientRect().top) {
+      start.scrollIntoView({ block: "start" });
+      setShowBackToTop(false);
+    }
+    setTab(next);
+    setExpandedPollId(null);
+  }
 
   useEffect(() => {
     if (accountLoading || accountUser || bannerDismissed) return;
@@ -248,7 +292,9 @@ export function HomePage() {
           </article>
         </div>
       </section>
+      <div ref={pollListStartRef} aria-hidden="true" />
       <div
+        ref={pollTabsRef}
         className="filter-tabs home-poll-tabs"
         role="tablist"
         aria-label={t("home.pollList")}
@@ -264,13 +310,12 @@ export function HomePage() {
                 : tab === "recent"
                   ? "square"
                   : "recent";
-          setTab(next);
-          setExpandedPollId(null);
+          selectTab(next);
           event.currentTarget
             .querySelector<HTMLButtonElement>(
               next === "recent" ? "#home-recent-tab" : "#home-square-tab",
             )
-            ?.focus();
+            ?.focus({ preventScroll: true });
         }}
       >
         <button
@@ -281,10 +326,7 @@ export function HomePage() {
           aria-controls="home-square-panel"
           tabIndex={tab === "square" ? 0 : -1}
           className={tab === "square" ? "active" : ""}
-          onClick={() => {
-            setTab("square");
-            setExpandedPollId(null);
-          }}
+          onClick={() => selectTab("square")}
         >
           {t("home.tabSquare")}
         </button>
@@ -296,10 +338,7 @@ export function HomePage() {
           aria-controls="home-recent-panel"
           tabIndex={tab === "recent" ? 0 : -1}
           className={tab === "recent" ? "active" : ""}
-          onClick={() => {
-            setTab("recent");
-            setExpandedPollId(null);
-          }}
+          onClick={() => selectTab("recent")}
         >
           {t("home.tabRecent")}
         </button>
@@ -307,6 +346,7 @@ export function HomePage() {
       <section
         className="home-recent home-square"
         id="home-square-panel"
+        ref={squarePanelRef}
         role="tabpanel"
         aria-labelledby="home-square-tab"
         hidden={tab !== "square"}
@@ -465,6 +505,21 @@ export function HomePage() {
           <button type="button" className="button-soft" disabled={loading || !hasMore || Boolean(error)} onClick={() => setRecentPage(page => page + 1)}>{t("home.nextPage")}</button>
         </nav>}
       </section>
+      {showBackToTop && (
+        <button
+          className="home-back-to-top"
+          type="button"
+          aria-label={t("home.backToTop")}
+          title={t("home.backToTop")}
+          onClick={() => {
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            pollListStartRef.current?.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
+            pollTabsRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+          }}
+        >
+          <AppIcon name="chevronUp" size={22} />
+        </button>
+      )}
       {ending && (
         <Modal
           title={t("poll.endQuestion")}

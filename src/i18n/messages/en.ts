@@ -149,6 +149,7 @@ export default {
   "home.closeAuthPrompt": "Dismiss sign-up prompt",
   "home.authForGuest": "Join BothPls and make decisions with friends.",
   "home.pollList": "Poll list",
+  "home.backToTop": "Back to the top of the poll list",
   "home.tabRecent": "Recent",
   "home.tabSquare": "Square",
   "home.recentLoadFailed": "Could not load recent polls. Please try again later.",

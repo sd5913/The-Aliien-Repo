@@ -149,6 +149,7 @@ export default {
   "home.closeAuthPrompt": "가입 안내 닫기",
   "home.authForGuest": "BothPls에 가입하고 친구들과 함께 결정해 보세요.",
   "home.pollList": "투표 목록",
+  "home.backToTop": "투표 목록 맨 위로",
   "home.tabRecent": "최근",
   "home.tabSquare": "광장",
   "home.recentLoadFailed": "최근 투표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
