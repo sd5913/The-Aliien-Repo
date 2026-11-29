@@ -27,10 +27,11 @@ export function usePollTranslation(source: Poll | undefined) {
   }, [enabled, id, sourceKey, target, key, attempt]);
   const current = result?.key === key ? result : undefined;
   const original = originalKey === key;
-  const value = enabled && !original ? current?.value : undefined;
+  const showControls = enabled && !current?.value?.skipped;
+  const value = showControls && !original ? current?.value : undefined;
   // Translation is presentation only: saves, drafts, comments and vote IDs keep the source data.
   const poll = source && value ? { ...source, title: value.title, description: value.description,
     options: source.options.map((option, i) => ({ ...option, name: value.options[i].name })) } : source;
-  return { poll, enabled: enabled && !current?.value?.skipped, original, status: current?.failed ? "failed" : current?.value ? "ready" : "loading",
+  return { poll, enabled: showControls, original, status: current?.failed ? "failed" : current?.value ? "ready" : "loading",
     toggle: () => setOriginalKey(original ? "" : key), retry: () => setAttempt(n => n + 1) };
 }

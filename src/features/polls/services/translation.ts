@@ -72,7 +72,8 @@ export function translatePoll(pollId: string, sourceKey: string, target: "zh-CN"
       batch.forEach((text, i) => translated.set(text, results[i]));
     }
     const display = originals.map(text => translated.get(text) ?? text);
-    return { sourceKey, target, title: display[0], description: display[1],
+    const skipped = display.every((text, i) => text.trim() === originals[i].trim());
+    return { sourceKey, target, skipped, title: display[0], description: display[1],
       options: source.options.map((option, i) => ({ id: option.id, name: display[i + 2] })) };
   })();
   if (cache.size >= 200) cache.delete(cache.keys().next().value!);

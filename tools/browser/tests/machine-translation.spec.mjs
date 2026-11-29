@@ -16,7 +16,7 @@ async function setup(page, { locale = 'en-US', accountId = null } = {}) {
     const words = target === 'zh-CN' ? ['周末计划', '你更喜欢什么？', '散步', '咖啡'] : target === 'ko' ? ['주말 계획', '무엇을 선호하나요?', '산책', '커피'] : ['Weekend plans', 'What do you prefer?', 'Take a walk', 'Coffee'];
     state.translationCalls++;
     const texts = route.request().postDataJSON();
-    const translations = texts.map(text => text === '新しい質問' ? 'Updated question' : words[['週末の予定', '¿Qué prefieres?', '散步', '커피'].indexOf(text)] ?? text);
+    const translations = texts.map(text => state.translations?.[text] ?? (text === '新しい質問' ? 'Updated question' : words[['週末の予定', '¿Qué prefieres?', '散步', '커피'].indexOf(text)] ?? text));
     if (state.delay) await new Promise(resolve => setTimeout(resolve, state.delay));
     const result = translations.map(text => ({ translations: [{ text: state.empty ? '' : text, to: target }] }));
     if (state.incomplete) result.pop();
@@ -223,6 +223,8 @@ for (const [locale, texts] of [
     expect(state.translationCalls).toBe(0);
     // Content changes must invalidate the skipped result, too.
     state.polls[0].description = locale === 'en-US' ? '请选择你喜欢的早餐' : 'What do you prefer?';
+    const translatedDescription = { 'en-US': 'Choose your favorite breakfast.', 'zh-CN': '你更喜欢什么？', 'ko-KR': '무엇을 선호하나요?' };
+    state.translations = { [state.polls[0].description]: translatedDescription[locale] };
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.locator('.poll-translation-toggle')).toBeVisible();
     expect(state.translationCalls).toBe(1);
@@ -235,7 +237,34 @@ test('English heading does not suppress a reliably detected Spanish description'
   state.polls[0].description = 'Elige tu actividad favorita para este fin de semana.';
   state.polls[0].poll_options[0].label = 'Take a walk';
   state.polls[0].poll_options[1].label = 'Coffee';
+  state.translations = { [state.polls[0].description]: 'Choose your favorite activity for this weekend.' };
   await page.goto(`/poll/${pollId}`);
   await expect(page.locator('.poll-translation-toggle')).toBeVisible();
   expect(state.translationCalls).toBe(1);
+});
+
+test('short Chinese poll without a description skips translation on the square', async ({ page }) => {
+  const state = await setup(page, { locale: 'zh-CN' });
+  state.polls[0].title = '午餐吃什么';
+  state.polls[0].description = '';
+  state.polls[0].poll_options[0].label = '包子';
+  state.polls[0].poll_options[1].label = '咖啡';
+  await page.goto('/');
+  const card = page.locator('#home-square-panel .my-poll-card');
+  await expect(card.locator('h3')).toHaveText('午餐吃什么');
+  await expect(card.locator('.poll-translation')).toHaveCount(0);
+  expect(state.translationCalls).toBe(0);
+});
+
+test('unchanged Chinese translation hides controls even when a brand name triggers a request', async ({ page }) => {
+  const state = await setup(page, { locale: 'zh-CN' });
+  state.polls[0].title = '早上吃什么';
+  state.polls[0].description = '';
+  state.polls[0].poll_options[0].label = "McDonald's";
+  state.polls[0].poll_options[1].label = '包子铺';
+  await page.goto('/');
+  const card = page.locator('#home-square-panel .my-poll-card');
+  await expect(card.locator('h3')).toHaveText('早上吃什么');
+  await expect.poll(() => state.translationCalls).toBe(1);
+  await expect(card.locator('.poll-translation')).toHaveCount(0);
 });
