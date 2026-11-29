@@ -18,7 +18,7 @@ import type { Poll } from "../../../types/poll";
 
 const AUTH_BANNER_DISMISSED_KEY = "bothpls:home-auth-banner:dismissed-at";
 const AUTH_BANNER_DISMISSAL_MS = 7 * 24 * 60 * 60 * 1000;
-const BACK_TO_TOP_CARD_COUNT = 10;
+const BACK_TO_TOP_CARD_COUNT = 5;
 
 function RetryIconButton({ onClick }: { onClick: () => void }) {
   const { t } = useLocale();
