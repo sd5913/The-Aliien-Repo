@@ -37,8 +37,8 @@ export function sendEmailCode(email: string, shouldCreateUser: boolean, nickname
   });
 }
 
-export function verifyEmailCode(email: string, token: string, type: "email" | "signup") {
-  return supabase.auth.verifyOtp({ email, token, type });
+export function verifyEmailCode(email: string, token: string) {
+  return supabase.auth.verifyOtp({ email, token, type: "email" });
 }
 
 export function sendPasswordRecoveryEmail(email: string, returnTo = "/") {
