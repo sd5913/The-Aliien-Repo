@@ -1,8 +1,8 @@
 import { setSessionPersistence, supabase } from "../../../lib/supabase/client";
 import { accountReturnTo } from "../utils/navigation";
 
-function authCallbackUrl(returnTo: string) {
-  return `${window.location.origin}/auth?returnTo=${encodeURIComponent(accountReturnTo(returnTo))}`;
+export function authCallbackUrl(returnTo: string, origin = window.location.origin) {
+  return `${origin}/auth?returnTo=${encodeURIComponent(accountReturnTo(returnTo))}`;
 }
 
 export function signInWithGitHub(returnTo = "/") {
@@ -37,8 +37,8 @@ export function sendEmailCode(email: string, shouldCreateUser: boolean, nickname
   });
 }
 
-export function verifyEmailCode(email: string, token: string, type: "email" | "signup") {
-  return supabase.auth.verifyOtp({ email, token, type });
+export function verifyEmailCode(email: string, token: string) {
+  return supabase.auth.verifyOtp({ email, token, type: "email" });
 }
 
 export function sendPasswordRecoveryEmail(email: string, returnTo = "/") {

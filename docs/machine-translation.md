@@ -66,3 +66,22 @@ Network 中应出现 edge.microsoft.com/translate/translatetext 请求，目标�
 | 文字不准确 | 短词、专有名词、混合语言可能误译，可查看原文 |
 
 参考：[文本接口](https://translate.zvo.cn/4077.html)、[通道说明](https://translate.zvo.cn/4081.html)。
+
+## 合并前复测（2026-11-30）
+
+已合并主分支 `1408dc7`，保留 iOS、反馈、邮箱验证与最近投票分页的新增内容。
+
+- 17 项翻译用例：中英韩详情及结果页、首页自己/他人投票、原文切换、选项 ID、缓存、空白/重复文字、失败重试、超时、已结束的最近投票。
+- 50 项关联浏览器用例：语言设置、结果页导航、分页、最近投票保留、邮箱、反馈及模拟 iOS 分享桥接。新增结果页断言的选择器修正后，失败的三项已单独复测通过。
+- 3 项真实服务用例：在应用页面中向实际翻译接口发送虚构混合语言投票，中英韩均返回成功，显示内容与响应一致，原文切换有效。
+- 7 项账号、权限、投票服务、分享及语言目录 Node 测试通过；Web 与 iOS 模式的前端构建通过。
+
+复现浏览器检查（先安装项目及 `tools/browser` 的依赖，并准备 Playwright 浏览器）：
+
+```powershell
+node tools/browser/node_modules/@playwright/test/cli.js test --config tools/browser/translation-regression.config.mjs
+$env:TRANSLATION_LIVE = '1'
+node tools/browser/node_modules/@playwright/test/cli.js test --config tools/browser/translation-live.config.mjs
+```
+
+真实接口测试需要联网，默认不参与普通测试。上述为本地 Web 浏览器和 iOS 前端构建验证，未执行 iPhone 真机或 TestFlight 测试，未部署正式网站。构建仍有依赖未调用方法中的 eval 警告及主包体积警告。

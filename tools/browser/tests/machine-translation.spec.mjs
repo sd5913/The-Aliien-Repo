@@ -43,6 +43,10 @@ for (const locale of ['zh-CN', 'en-US', 'ko-KR']) {
     expect(state.translationCalls).toBe(1); expect(state.targets).toEqual([target]);
     await page.screenshot({ path: info.outputPath(`translation-${locale}.png`) });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    await page.goto(`/poll/${pollId}/results`);
+    await expect(page.locator('.results-heading h1')).toHaveText(words[0]);
+    await expect(page.locator('.results-heading p').first()).toHaveText(words[1]);
+    await expect(page.locator('.result-option-row strong')).toHaveText([`A ${words[2]}`, `B ${words[3]}`]);
   });
 }
 test('failure keeps original usable and retry succeeds', async ({ page }) => {
@@ -146,4 +150,38 @@ test('duplicate text and blank descriptions preserve every option', async ({ pag
   await page.locator('.carousel-arrow-next').click();
   await expect(page.locator('.text-option-content strong')).toHaveText('Take a walk');
   expect(state.translationCalls).toBe(1);
+});
+
+test('participated closed polls in recent keep translation available', async ({ page }) => {
+  const accountId = '10000000-0000-4000-8000-000000000002';
+  const state = await setup(page, { accountId });
+  state.polls[0].status = 'closed';
+  state.votes = [{ id: 'vote', poll_id: pollId, voter_id: accountId, ranking: [optionA], created_at: '2026-11-29T00:00:00Z' }];
+  await page.goto('/');
+  await page.locator('#home-recent-tab').click();
+  await expect(page.locator('#home-recent-panel .my-poll-card h3')).toHaveText('Weekend plans');
+  await page.locator('#home-recent-panel .my-poll-card h3').click();
+  await expect(page.locator('.results-heading h1')).toHaveText('Weekend plans');
+  expect(state.translationCalls).toBe(1);
+});
+
+test('timeout preserves original and retry remains available', async ({ page }) => {
+  await setup(page);
+  await page.clock.install();
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  let requested = false;
+  await page.route('https://edge.microsoft.com/translate/translatetext?**', async route => {
+    requested = true;
+    await pending;
+    await route.abort();
+  });
+  try {
+    await page.goto(`/poll/${pollId}`);
+    await expect.poll(() => requested).toBe(true);
+    await page.clock.fastForward(23000);
+    await expect(page.locator('.poll-translation')).toContainText('Translation unavailable');
+    await expect(page.locator('.voting-title h1')).toHaveText('週末の予定');
+    await expect(page.getByRole('button', { name: 'Retry translation' })).toBeEnabled();
+  } finally { release(); }
 });

@@ -13,7 +13,7 @@ const { accountReturnTo } = navigation;
 for (const path of ["/create", "/create?id=owned-poll", "/settings", "/poll/test/results"]) {
   assert.equal(accountReturnTo(path), path);
 }
-for (const path of [null, "https://evil.test", "//evil.test", "/\\evil.test", "/auth", "/auth?returnTo=/create", "/login/", "/foo/../auth"]) {
+for (const path of [null, "https://evil.test", "//evil.test", "/\\evil.test", "/auth", "/auth?returnTo=/create", "/login/", "/foo/../auth", "/AUTH", "/nested/..//evil.test"]) {
   assert.equal(accountReturnTo(path), "/");
 }
 
@@ -66,9 +66,9 @@ assert.equal(remembered, false);
 await sendEmailCode("test@example.test", false, undefined, true);
 assert.deepEqual(lastEmailOtp, { email: "test@example.test", options: { shouldCreateUser: false } });
 assert.equal(remembered, true);
-await verifyEmailCode("test@example.test", "123456", "signup");
-assert.deepEqual(lastOtpVerification, { email: "test@example.test", token: "123456", type: "signup" });
-await verifyEmailCode("test@example.test", "654321", "email");
+await verifyEmailCode("test@example.test", "123456");
+assert.deepEqual(lastOtpVerification, { email: "test@example.test", token: "123456", type: "email" });
+await verifyEmailCode("test@example.test", "654321");
 assert.deepEqual(lastOtpVerification, { email: "test@example.test", token: "654321", type: "email" });
 await sendPasswordRecoveryEmail("test@example.test", "/settings");
 assert.equal(lastReset.email, "test@example.test");

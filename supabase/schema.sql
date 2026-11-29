@@ -539,7 +539,7 @@ begin
     'votes',jsonb_build_array(jsonb_build_object('count',(select count(*) from public.votes all_votes where all_votes.poll_id=p.id))),
     'last_voted_at',latest_votes.last_voted_at
   ) from latest_votes join public.polls p on p.id=latest_votes.poll_id
-    order by latest_votes.last_voted_at desc limit 5;
+    order by latest_votes.last_voted_at desc,p.id desc;
 end $$;
 
 create or replace function private.update_comment(p_comment_id uuid,p_voter_id uuid,p_token text,p_body text) returns void
@@ -621,4 +621,68 @@ revoke all on function private.own_comments(uuid,text),public.own_comments(uuid,
 grant execute on function private.own_comments(uuid,text),public.own_comments(uuid,text) to authenticated;
 revoke all on function private.my_voted_polls(uuid,text),public.my_voted_polls(uuid,text) from public,anon,authenticated;
 grant execute on function private.my_voted_polls(uuid,text),public.my_voted_polls(uuid,text) to authenticated;
+notify pgrst,'reload schema';
+
+-- Feedback is an inbox: browsers may submit, but only trusted operators may read.
+create table public.user_feedback (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 1 and 100),
+  body text not null check (char_length(btrim(body)) between 1 and 3000),
+  contact text check (contact is null or char_length(btrim(contact)) between 1 and 200),
+  screenshot_path text check (screenshot_path is null or screenshot_path ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/screenshot\.(jpg|png|webp)$'),
+  locale text not null check (locale in ('zh-CN', 'en-US', 'ko-KR')),
+  app_version text not null check (char_length(app_version) between 1 and 32),
+  created_at timestamptz not null default now()
+);
+alter table public.user_feedback enable row level security;
+revoke all on public.user_feedback from public, anon, authenticated;
+grant insert (title, body, contact, screenshot_path, locale, app_version)
+  on public.user_feedback to anon, authenticated;
+grant all on public.user_feedback to service_role;
+create policy "visitors submit feedback" on public.user_feedback
+  for insert to anon, authenticated with check (true);
+
+-- Private screenshots can be viewed by the team in Storage, never via public URLs.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('feedback-screenshots', 'feedback-screenshots', false, 5242880,
+  array['image/jpeg', 'image/png', 'image/webp']);
+create policy "visitors upload feedback screenshots" on storage.objects
+  for insert to anon, authenticated
+  with check (bucket_id = 'feedback-screenshots'
+    and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/screenshot\.(jpg|png|webp)$');
+
+-- Merge creation and participation before paging, so each request returns at most 11 cards.
+create or replace function private.recent_polls(p_page integer default 0) returns setof jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare account_id uuid := auth.uid();
+begin
+  if not private.is_account_voter(account_id) then raise exception 'ACCOUNT_REQUIRED' using errcode='42501'; end if;
+  if p_page is null or p_page < 0 or p_page > 100000 then raise exception 'INVALID_PAGE' using errcode='22023'; end if;
+  return query
+  with activity as (
+    select p.id as poll_id,p.created_at as activity_at,false as participated
+      from public.polls p where p.owner_id=account_id
+    union all
+    select v.poll_id,v.created_at,true from public.votes v where v.voter_id=account_id::text
+  ), combined as (
+    select a.poll_id,max(a.activity_at) as activity_at,bool_or(a.participated) as participated
+      from activity a group by a.poll_id
+  ), page as (
+    select c.* from combined c join public.polls p on p.id=c.poll_id
+      order by c.activity_at desc,c.poll_id desc limit 11 offset (p_page*10)
+  )
+  select to_jsonb(p) || jsonb_build_object(
+    'participated_by_current_identity',page.participated,
+    'poll_options',coalesce((select jsonb_agg(to_jsonb(o) order by o.position) from public.poll_options o where o.poll_id=p.id),'[]'::jsonb),
+    'votes',jsonb_build_array(jsonb_build_object('count',(select count(*) from public.votes v where v.poll_id=p.id)))
+  ) from page join public.polls p on p.id=page.poll_id order by page.activity_at desc,page.poll_id desc;
+end $$;
+
+create or replace function public.recent_polls(p_page integer default 0) returns setof jsonb
+language sql stable security invoker set search_path='' as $$
+  select * from private.recent_polls(p_page);
+$$;
+grant usage on schema private to authenticated;
+revoke all on function private.recent_polls(integer),public.recent_polls(integer) from public,anon,authenticated;
+grant execute on function private.recent_polls(integer),public.recent_polls(integer) to authenticated;
 notify pgrst,'reload schema';
