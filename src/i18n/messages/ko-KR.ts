@@ -1,4 +1,12 @@
 export default {
+  "translation.info": "기계 번역 안내",
+  "translation.notice": "한국어 기계 번역 · 오역이 있을 수 있습니다",
+  "translation.loading": "한국어로 번역 중…",
+  "translation.failed": "번역을 사용할 수 없어 원문을 표시합니다.",
+  "translation.original": "원문",
+  "translation.showOriginal": "원문 보기",
+  "translation.translated": "번역 보기",
+  "translation.retry": "번역 다시 시도",
   "auth.emailInvalid": "name@example.com처럼 올바른 이메일 주소를 입력해 주세요.",
   "auth.emailHint": "메일을 받을 수 있는 이메일을 사용해 주세요. 인증 메일이 스팸 메일함으로 분류될 수 있어요.",
   "home.recentPagination": "최근 투표 페이지",

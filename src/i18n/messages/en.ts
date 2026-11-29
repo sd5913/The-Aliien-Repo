@@ -1,4 +1,12 @@
 export default {
+  "translation.info": "About machine translation",
+  "translation.notice": "Machine translated into English · May contain errors",
+  "translation.loading": "Translating into English…",
+  "translation.failed": "Translation unavailable. Showing original.",
+  "translation.original": "Original text",
+  "translation.showOriginal": "View original",
+  "translation.translated": "View translation",
+  "translation.retry": "Retry translation",
   "auth.emailInvalid": "Enter a valid email address, such as name@example.com.",
   "auth.emailHint": "Use an email address you can access. The verification email may arrive in your spam or junk folder.",
   "home.recentPagination": "Recent poll pages",

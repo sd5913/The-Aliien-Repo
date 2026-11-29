@@ -1,4 +1,12 @@
 export default {
+  "translation.info": "关于机器翻译",
+  "translation.notice": "机器翻译为中文 · 可能存在误译",
+  "translation.loading": "正在翻译为中文…",
+  "translation.failed": "翻译暂不可用，已显示原文。",
+  "translation.original": "原文",
+  "translation.showOriginal": "查看原文",
+  "translation.translated": "查看译文",
+  "translation.retry": "重试翻译",
   "auth.emailInvalid": "请输入有效的邮箱地址，例如 name@example.com。",
   "auth.emailHint": "请使用可正常收信的邮箱，验证码邮件可能进入垃圾邮件文件夹。",
   "home.recentPagination": "最近投票分页",
