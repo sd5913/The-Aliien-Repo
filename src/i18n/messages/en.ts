@@ -1,4 +1,5 @@
 export default {
+  "translation.info": "About machine translation",
   "translation.notice": "Machine translated into English · May contain errors",
   "translation.loading": "Translating into English…",
   "translation.failed": "Translation unavailable. Showing original.",

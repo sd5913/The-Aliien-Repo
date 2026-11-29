@@ -31,14 +31,21 @@ for (const locale of ['zh-CN', 'en-US', 'ko-KR']) {
     const words = target === 'zh-CN' ? ['周末计划', '你更喜欢什么？', '散步', '咖啡'] : target === 'ko' ? ['주말 계획', '무엇을 선호하나요?', '산책', '커피'] : ['Weekend plans', 'What do you prefer?', 'Take a walk', 'Coffee'];
     await page.goto(`/poll/${pollId}`);
     await expect(page.locator('.voting-title h1, .results-heading h1')).toHaveText(words[0]);
+    const infoButton = page.locator('.poll-translation-info');
+    await expect(page.locator('.poll-translation-notice')).toBeHidden();
+    await infoButton.click();
+    await expect(infoButton).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.poll-translation-notice')).toBeVisible();
+    await infoButton.press('Escape');
+    await expect(page.locator('.poll-translation-notice')).toBeHidden();
     await expect(page.locator('.voting-title p')).toHaveText(words[1]);
     await expect(page.locator('.text-option-content strong')).toHaveText(words[2]);
     await page.locator('.carousel-arrow-next').click();
     await expect(page.locator('.text-option-content strong')).toHaveText(words[3]);
-    await page.locator('.poll-translation button').click();
+    await page.locator('.poll-translation-toggle').click();
     await expect(page.locator('.voting-title h1, .results-heading h1')).toHaveText('週末の予定');
     await expect(page.locator('.text-option-content strong')).toHaveText('커피');
-    await page.locator('.poll-translation button').click();
+    await page.locator('.poll-translation-toggle').click();
     await expect(page.locator('.voting-title h1, .results-heading h1')).toHaveText(words[0]);
     expect(state.translationCalls).toBe(1); expect(state.targets).toEqual([target]);
     await page.screenshot({ path: info.outputPath(`translation-${locale}.png`) });
@@ -76,11 +83,20 @@ test('translated voting submits original option ID and results reuse translation
   expect(state.calls.filter(c => c.name === 'save_poll')).toHaveLength(0);
   expect(state.translationCalls).toBe(1);
 });
-test('card translation toggle does not navigate and source edits invalidate cache', async ({ page }) => {
+test('card translation toggle does not navigate and source edits invalidate cache', async ({ page }, info) => {
   const state = await setup(page);
   await page.goto('/');
   await expect(page.locator('.my-poll-card h3').first()).toHaveText('Weekend plans');
-  await page.locator('.poll-translation button').first().click();
+  const card = page.locator('.my-poll-card:visible').first();
+  await expect(card.locator('.poll-translation-notice')).toBeHidden();
+  expect((await card.locator('.poll-translation-toggle').boundingBox()).height).toBeLessThan(32);
+  await card.screenshot({ path: info.outputPath('translation-card-compact.png'), style: '.bottom-nav { visibility: hidden; }' });
+  await card.locator('.poll-translation-info').click();
+  await expect(card.locator('.poll-translation-notice')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await card.screenshot({ path: info.outputPath('translation-card-notice.png'), style: '.bottom-nav { visibility: hidden; }' });
+  await card.locator('.poll-translation-info').click();
+  await page.locator('.poll-translation-toggle').first().click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('.my-poll-card h3').first()).toHaveText('週末の予定');
   state.polls[0].title = '新しい質問';
@@ -184,4 +200,42 @@ test('timeout preserves original and retry remains available', async ({ page }) 
     await expect(page.locator('.voting-title h1')).toHaveText('週末の予定');
     await expect(page.getByRole('button', { name: 'Retry translation' })).toBeEnabled();
   } finally { release(); }
+});
+
+for (const [locale, texts] of [
+  ['en-US', ['What should we do this weekend?', 'Choose your favorite activity for this weekend.', 'Take a walk', 'Coffee']],
+  ['zh-CN', ['周末吃什么', '请选择你喜欢的早餐', '包子', '咖啡']],
+  ['ko-KR', ['주말에 무엇을 먹을까요?', '좋아하는 아침 식사를 골라 주세요', '산책', '커피']],
+]) {
+  test(`same-language poll stays original without network requests in ${locale}`, async ({ page }) => {
+    const state = await setup(page, { locale });
+    state.polls[0].title = texts[0]; state.polls[0].description = texts[1];
+    state.polls[0].poll_options.forEach((option, i) => { option.label = texts[i + 2]; });
+    await page.goto('/');
+    await expect(page.locator('.my-poll-card:visible h3').first()).toHaveText(texts[0]);
+    await expect(page.locator('.poll-translation')).toHaveCount(0);
+    await page.goto(`/poll/${pollId}`);
+    await expect(page.locator('.voting-title h1')).toHaveText(texts[0]);
+    await expect(page.locator('.poll-translation')).toHaveCount(0);
+    await page.goto(`/poll/${pollId}/results`);
+    await expect(page.locator('.results-heading h1')).toHaveText(texts[0]);
+    await expect(page.locator('.poll-translation')).toHaveCount(0);
+    expect(state.translationCalls).toBe(0);
+    // Content changes must invalidate the skipped result, too.
+    state.polls[0].description = locale === 'en-US' ? '请选择你喜欢的早餐' : 'What do you prefer?';
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.locator('.poll-translation-toggle')).toBeVisible();
+    expect(state.translationCalls).toBe(1);
+  });
+}
+
+test('English heading does not suppress a reliably detected Spanish description', async ({ page }) => {
+  const state = await setup(page);
+  state.polls[0].title = 'What should we do this weekend?';
+  state.polls[0].description = 'Elige tu actividad favorita para este fin de semana.';
+  state.polls[0].poll_options[0].label = 'Take a walk';
+  state.polls[0].poll_options[1].label = 'Coffee';
+  await page.goto(`/poll/${pollId}`);
+  await expect(page.locator('.poll-translation-toggle')).toBeVisible();
+  expect(state.translationCalls).toBe(1);
 });

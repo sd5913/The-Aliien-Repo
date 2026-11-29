@@ -1,4 +1,5 @@
 export default {
+  "translation.info": "关于机器翻译",
   "translation.notice": "机器翻译为中文 · 可能存在误译",
   "translation.loading": "正在翻译为中文…",
   "translation.failed": "翻译暂不可用，已显示原文。",

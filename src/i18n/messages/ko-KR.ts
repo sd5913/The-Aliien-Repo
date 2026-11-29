@@ -1,4 +1,5 @@
 export default {
+  "translation.info": "기계 번역 안내",
   "translation.notice": "한국어 기계 번역 · 오역이 있을 수 있습니다",
   "translation.loading": "한국어로 번역 중…",
   "translation.failed": "번역을 사용할 수 없어 원문을 표시합니다.",

@@ -1,4 +1,5 @@
 import type { Poll } from "../../../types/poll";
+import { isAlreadyInLanguage } from "./sourceLanguage";
 
 const languages = { "zh-CN": "chinese_simplified", en: "english", ko: "korean" } as const;
 let client: Promise<typeof import("i18n-jsautotranslate")["default"]> | undefined;
@@ -36,6 +37,7 @@ async function translateTexts(texts: string[], target: keyof typeof languages): 
 }
 
 export type PollTranslation = Pick<Poll, "title" | "description"> & {
+  skipped?: boolean;
   sourceKey: string; target: string; options: { id: string; name: string }[];
 };
 export function pollSourceKey(poll: Poll): string {
@@ -50,6 +52,11 @@ export function translatePoll(pollId: string, sourceKey: string, target: "zh-CN"
   const value = (async () => {
     const source = JSON.parse(sourceKey) as Pick<Poll, "title" | "description" | "options">;
     const originals = [source.title, source.description, ...source.options.map(o => o.name)];
+    // Detection failure must not prevent the existing translation fallback.
+    if (await isAlreadyInLanguage(originals, target).catch(() => false)) {
+      return { sourceKey, target, skipped: true, title: source.title, description: source.description,
+        options: source.options.map(({ id, name }) => ({ id, name })) };
+    }
     const unique = [...new Set(originals.filter(text => text.trim()))];
     const translated = new Map<string, string>();
     // Stay below the library's internal split threshold (40,000 chars / 900

@@ -30,7 +30,7 @@ for (const [locale, target] of [['zh-CN', 'zh-Hans'], ['en-US', 'en'], ['ko-KR',
     await expect(page.locator('.text-option-content strong')).toHaveText(texts[2]);
     await page.locator('.carousel-arrow-next').click();
     await expect(page.locator('.text-option-content strong')).toHaveText(texts[3]);
-    await page.locator('.poll-translation button').click();
+    await page.locator('.poll-translation-toggle').click();
     await expect(page.locator('.voting-title h1')).toHaveText(originals[0]);
     await info.attach('real-provider-translations', { body: JSON.stringify({ locale, texts }), contentType: 'application/json' });
   });

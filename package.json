@@ -13,6 +13,7 @@
     "@capacitor/core": "8.6.2",
     "@capacitor/ios": "8.6.2",
     "@supabase/supabase-js": "^2.119.0",
+    "eld": "2.1.1",
     "i18n-jsautotranslate": "4.0.0",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
