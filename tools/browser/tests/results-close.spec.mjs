@@ -42,10 +42,21 @@ for (const closed of [false, true]) {
 
 test('submit, change vote and close retains the submitted ballot and browser identity', async ({ page }) => {
   const state = await mockApp(page, { accountId: '10000000-0000-4000-8000-000000000099' });
+  await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(`/poll/${pollId}?returnTo=%2Fsettings`);
+  const submit = page.getByRole('button', { name: '提交我的选择' });
+  await expect(submit).toBeDisabled();
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  const initialButtonTop = (await submit.boundingBox()).y;
+  await page.locator('#vote-comment').scrollIntoViewIfNeeded();
+  await expect(page.locator('#vote-comment')).toBeInViewport({ ratio: 1 });
+  expect(await page.locator('main').evaluate(main => main.scrollTop)).toBeGreaterThan(0);
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  expect((await submit.boundingBox()).y).toBeCloseTo(initialButtonTop, 0);
   await page.getByRole('button', { name: '选择当前选项 A', exact: false }).click();
   expect(state.calls.filter(call => call.name === 'submit_ballot')).toHaveLength(0);
-  await page.getByRole('button', { name: '提交我的选择' }).click();
+  await expect(submit).toBeEnabled();
+  await submit.click();
   await page.getByRole('link', { name: '修改我的投票', exact: false }).click();
   await page.getByRole('button', { name: '下一个选项' }).click();
   await page.getByRole('button', { name: '选择当前选项 B', exact: false }).click();

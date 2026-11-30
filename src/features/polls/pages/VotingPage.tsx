@@ -148,7 +148,19 @@ function PollVotingForm({ id }: { id: string }) {
   };
 
   return (
-    <PageShell showNavigation={false} backTo={returnTo} title={t("vote.help")}>
+    <PageShell
+      showNavigation={false}
+      backTo={returnTo}
+      title={t("vote.help")}
+      footer={
+        <footer className="vote-submit-footer">
+          <button type="button" className="purple-button button-full vote-cup-submit" disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
+            if (!accountUser) redirectGuestToLogin();
+            else void submitVote();
+          }}>{t(saving ? "vote.submitting" : existingVote ? "vote.update" : "vote.submit")}</button>
+        </footer>
+      }
+    >
       <div className="voting-title"><div className="voting-meta"><StatusPill poll={poll} /><span>{participants(poll.votes.length)}</span></div><h1>{poll.title}</h1>{poll.description && <p>{poll.description}</p>}</div>
       <PollTranslationControl translation={translation} />
       {!open && <div className="notice-banner">{t("vote.closed")}</div>}
@@ -207,10 +219,6 @@ function PollVotingForm({ id }: { id: string }) {
       <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
       <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
-      <button className="purple-button button-full vote-cup-submit" disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
-        if (!accountUser) redirectGuestToLogin();
-        else void submitVote();
-      }}>{t(saving ? "vote.submitting" : existingVote ? "vote.update" : "vote.submit")}</button>
       <p className="vote-cup-note">{t("vote.editable")}</p>
       {confirmCommentDelete && <Modal title={t("comment.deleteQuestion")} onClose={() => setConfirmCommentDelete(false)} actions={<><button className="button-soft" onClick={() => setConfirmCommentDelete(false)}>{t("common.cancel")}</button><button className="danger-button" onClick={() => { setConfirmCommentDelete(false); void saveVote(); }}>{t("vote.deleteAndSubmit")}</button></>}><p>{t("vote.deleteDetails")}</p></Modal>}
       {toast && <Toast message={t(toast)} onClose={() => setToast("")} />}
