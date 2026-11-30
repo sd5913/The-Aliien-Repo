@@ -104,6 +104,49 @@ test('card translation toggle does not navigate and source edits invalidate cach
   await expect(page.locator('.my-poll-card h3').first()).toHaveText('Updated question');
   expect(state.translationCalls).toBe(2);
 });
+
+for (const width of [320, 390]) {
+  test(`notice follows the reference layout without moving the card at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const state = await setup(page, { locale: 'ko-KR' });
+    state.translations = { '週末の予定': '어느 쪽을 선택하는 게 좋을까요?', '散步': '취침 시간이 다가온다', '커피': '늦게까지 일하기' };
+    await page.goto('/');
+    const card = page.locator('#home-square-panel .my-poll-card');
+    const toggle = card.getByRole('button', { name: '원문 보기' });
+    const alert = card.locator('.poll-translation-info');
+    const circle = alert.locator('span');
+    const notice = card.locator('.poll-translation-notice');
+    const status = card.locator('.my-poll-ticket-status');
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveText('원문 보기↗');
+    await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(toggle).toHaveCSS('border-top-width', '0px');
+    await expect(notice).toBeHidden();
+    await card.screenshot({ path: info.outputPath('reference-closed.png'), style: '.bottom-nav { visibility: hidden; }' });
+    const statusBefore = await status.boundingBox();
+    const cardBefore = await card.boundingBox();
+    const text = await toggle.boundingBox();
+    const icon = await circle.boundingBox();
+    expect(Math.abs(text.y + text.height / 2 - icon.y - icon.height / 2)).toBeLessThan(1);
+    expect(icon.x - (text.x + text.width)).toBeCloseTo(11, 0);
+    await alert.click();
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const bubble = await notice.boundingBox();
+    const iconAfter = await circle.boundingBox();
+    const cardAfter = await card.boundingBox();
+    const statusAfter = await status.boundingBox();
+    const iconCenter = iconAfter.x + iconAfter.width / 2;
+    expect(bubble.y).toBeGreaterThan(iconAfter.y + iconAfter.height);
+    expect(bubble.x).toBeLessThan(iconCenter);
+    expect(bubble.x + bubble.width).toBeGreaterThan(iconCenter);
+    expect(bubble.x + bubble.width).toBeLessThan(cardAfter.x + cardAfter.width - 8);
+    expect(statusAfter.y - cardAfter.y).toBeCloseTo(statusBefore.y - cardBefore.y);
+    expect(cardAfter.height).toBeCloseTo(cardBefore.height);
+    await card.screenshot({ path: info.outputPath('reference-open.png'), style: '.bottom-nav { visibility: hidden; }' });
+  });
+}
+
 test('translation pending does not block viewing or selecting an option', async ({ page }) => {
   const state = await setup(page, { accountId: '10000000-0000-4000-8000-000000000002' }); state.delay = 2500;
   await page.goto(`/poll/${pollId}`);

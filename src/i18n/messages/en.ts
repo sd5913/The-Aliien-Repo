@@ -1,6 +1,6 @@
 export default {
   "translation.info": "About machine translation",
-  "translation.notice": "Machine translated into English · May contain errors",
+  "translation.notice": "Machine translation. Refer to the original.",
   "translation.loading": "Translating into English…",
   "translation.failed": "Translation unavailable. Showing original.",
   "translation.original": "Original text",
