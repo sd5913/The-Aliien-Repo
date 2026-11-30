@@ -15,14 +15,66 @@ test('create draft survives a reload and clears after successful publishing', as
   expect(await page.evaluate((id) => localStorage.getItem(`bothpls:draft:create:${id}:new`), owner)).toBeNull();
 });
 
-test('voter selection and optional comment survive a reload', async ({ page }) => {
+test('voter selection and optional comment survive a background refresh and reload', async ({ page }) => {
   await mockApp(page, { accountId: '10000000-0000-4000-8000-000000000099' });
   await page.goto(`/poll/${pollId}`);
-  await page.getByRole('button', { name: '选择当前选项 A', exact: false }).click();
-  await page.getByPlaceholder('说说你为甚么喜欢这个选项').fill('还没有提交的理由');
+  const choice = page.getByRole('button', { name: '选择当前选项 A', exact: false });
+  const comment = page.getByPlaceholder('说说你为甚么喜欢这个选项');
+  await choice.click();
+  await comment.fill('还没有提交的理由');
+
+  const refresh = page.waitForResponse((response) => response.url().includes('/rest/v1/poll_comments'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await refresh;
+  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await expect(comment).toHaveValue('还没有提交的理由');
+
   await page.reload();
-  await expect(page.getByRole('button', { name: '选择当前选项 A', exact: false })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByPlaceholder('说说你为甚么喜欢这个选项')).toHaveValue('还没有提交的理由');
+  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await expect(comment).toHaveValue('还没有提交的理由');
+});
+
+test('switching poll links closes the previous poll’s comment deletion dialog', async ({ page }) => {
+  const voter = '10000000-0000-4000-8000-000000000099';
+  const secondPollId = '20000000-0000-4000-8000-000000000002';
+  const state = await mockApp(page, { accountId: voter });
+  const firstPoll = state.polls[0];
+  state.polls.push({
+    ...firstPoll, id: secondPollId, title: '第二份投票',
+    poll_options: firstPoll.poll_options.map((option, index) => ({
+      ...option, poll_id: secondPollId, id: '40000000-0000-4000-8000-00000000000' + (index + 1),
+    })),
+  });
+  state.votes = [{
+    id: '90000000-0000-4000-8000-000000000001',
+    poll_id: pollId, voter_id: voter, ranking: [optionB], created_at: firstPoll.created_at,
+  }];
+  state.comments = [{
+    id: '80000000-0000-4000-8000-000000000001',
+    poll_id: pollId, voter_id: voter, nickname: '测试账号', avatar: '', body: '第一份投票的留言',
+    option_id: optionB, created_at: firstPoll.created_at,
+  }];
+
+  await page.goto('/poll/' + pollId);
+  const comment = page.locator('#vote-comment');
+  await expect(comment).toHaveValue('第一份投票的留言');
+  await comment.fill('');
+  await page.getByRole('button', { name: '提交修改' }).click();
+  const deleteDialog = page.getByRole('dialog', { name: '确定删除这则留言？' });
+  await expect(deleteDialog).toBeVisible();
+
+  state.comments = [];
+  // Simulate same-document browser navigation without remounting the application.
+  await page.evaluate((id) => {
+    const nextEntry = { ...history.state, idx: (history.state?.idx ?? 0) + 1, key: id };
+    history.pushState(nextEntry, '', '/poll/' + id);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: nextEntry }));
+  }, secondPollId);
+  await expect(page.getByRole('heading', { name: '第二份投票' })).toBeVisible();
+  await expect(deleteDialog).toHaveCount(0);
+  await expect(comment).toHaveValue('');
+  await expect(page.getByRole('button', { name: '提交我的选择' })).toBeDisabled();
+  expect(state.calls.filter(({ name }) => ['submit_ballot', 'delete_comment'].includes(name))).toHaveLength(0);
 });
 
 test('visible results refresh and announce ties and leaders', async ({ page }) => {

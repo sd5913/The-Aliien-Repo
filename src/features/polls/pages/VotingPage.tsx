@@ -20,8 +20,12 @@ import { optionColor } from "../utils/optionColors";
 import pourSoundUrl from "../../../assets/audio/vote-pour.mp3";
 
 export function VotingPage() {
-  const { t, participants } = useLocale();
   const { id = "" } = useParams();
+  return <PollVotingForm key={id} id={id} />;
+}
+
+function PollVotingForm({ id }: { id: string }) {
+  const { t, participants } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = pollReturnTo(location);
