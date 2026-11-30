@@ -221,6 +221,18 @@ Existing test suites cover:
 
 User testing focuses on whether people can understand the create–share–vote–review flow, complete sign-in and resume their action, understand vote changes and comment visibility, and comfortably use the mobile layout and sharing features.
 
+### Try the voting flow with a disposable poll
+
+1. Create a poll just for this trial, such as “Tea or coffee?”. Leave it unlisted and share its link only with your testers.
+2. Open the link in a second browser or browser profile and sign in with a different account. Pick an option, write a sample comment, and submit.
+3. Reload the voting link. Check that the choice and comment are restored. Edit the comment and submit again. Reopen the link and check that only the updated comment remains.
+4. Clear the comment and submit. Cancel the deletion once and check that the dialog closes and the voting form stays open. Submit again and confirm the deletion. Reopen the link and check that the comment is gone and the vote is still selected.
+5. When the trial is finished, use the creator account to end or delete the disposable poll.
+
+Unsubmitted comment drafts stay in the current browser. Submitted comments are stored with the vote.
+
+The [Playwright trial](tools/browser/tests/poll-trial.spec.mjs) checks this comment flow on an unlisted test poll with a simulated sign-in and backend.
+
 The questionnaires are complete, and user testing is scheduled for **26–30 November 2026**:
 
 - [Chinese feedback questionnaire](https://wj.qq.com/s2/28781438/zg2n/)

@@ -76,7 +76,11 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
       if (name === 'register_participant') return reply('70000000-0000-4000-8000-000000000001');
       if (name === 'get_poll_by_link') {
         const poll = state.polls.find((item) => item.id === body.p_poll_id);
-        return reply(poll ? { poll, votes: (state.votes ?? []).filter((vote) => vote.poll_id === poll.id), comments: [] } : null);
+        if (!poll) return reply(null);
+        const votes = (state.votes ?? []).filter((vote) => vote.poll_id === poll.id);
+        const comments = (state.comments ?? []).filter((comment) => comment.poll_id === poll.id &&
+          (poll.status === 'closed' || poll.owner_id === accountId || comment.voter_id === accountId));
+        return reply({ poll, votes, comments });
       }
       if (name === 'my_voted_polls') {
         const votes = (state.votes ?? []).filter((vote) => vote.voter_id === body.p_voter_id);
@@ -92,6 +96,16 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
       if (name === 'submit_ballot') {
         const vote = { id: '90000000-0000-4000-8000-000000000001', poll_id: body.p_poll_id, voter_id: body.p_voter_id, ranking: body.p_ranking, created_at: new Date().toISOString() };
         state.votes = [...(state.votes ?? []).filter((item) => item.poll_id !== vote.poll_id || item.voter_id !== vote.voter_id), vote];
+        const matchesVoter = (item) => item.poll_id === vote.poll_id && item.voter_id === vote.voter_id;
+        const previous = state.comments?.find(matchesVoter);
+        state.comments = (state.comments ?? []).filter((item) => !matchesVoter(item));
+        if (body.p_comment?.trim()) {
+          state.comments.push({
+            id: previous?.id ?? crypto.randomUUID(), poll_id: vote.poll_id, voter_id: vote.voter_id,
+            nickname: body.p_nickname, avatar: body.p_avatar, body: body.p_comment.trim(),
+            option_id: vote.ranking[0], created_at: previous?.created_at ?? vote.created_at,
+          });
+        }
         return reply(null);
       }
       return reply(name === 'own_comments' ? [] : null);

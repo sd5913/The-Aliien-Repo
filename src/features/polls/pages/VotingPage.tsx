@@ -204,7 +204,8 @@ function PollVotingForm({ id }: { id: string }) {
         </div>
       </section>
       <label className="field-label comment-input-label" htmlFor="vote-comment">{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></label>
-      <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} rows={2} maxLength={200} />
+      <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+      <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
       <button className="purple-button button-full vote-cup-submit" disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
         if (!accountUser) redirectGuestToLogin();
