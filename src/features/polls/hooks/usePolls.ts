@@ -54,7 +54,8 @@ export function usePolls(query: PollQuery) {
   const [error, setError] = useState<Error | null>(null);
   const pollsRef = useRef<Poll[]>([]);
   const { user } = useAccount();
-  const participant = useParticipant();
+  const currentParticipant = useParticipant();
+  const participant = recent ? null : currentParticipant;
   const accountId = `${user?.id ?? ""}:${participant?.id ?? ""}`;
   const version = useRef(0);
   const requestSequence = useRef(0);

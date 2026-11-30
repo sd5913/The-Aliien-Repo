@@ -21,7 +21,7 @@ async function openRecent(page) {
   await expect(cards(page)).toHaveCount(10);
 }
 
-test('scrolling appends recent polls and focus refresh preserves the loaded batches', async ({ page }) => {
+test('scrolling appends recent polls and the same session keeps the loaded batches', async ({ page }) => {
   const state = await seed(page);
   const requestedPages = () => state.calls.filter(call => call.name === 'recent_polls').map(call => call.body.p_page);
   await openRecent(page);
@@ -32,6 +32,7 @@ test('scrolling appends recent polls and focus refresh preserves the loaded batc
   await expect(cards(page).first()).toContainText('历史投票 25');
   await expect(cards(page).last()).toContainText('历史投票 6');
 
+  await state.signIn();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect.poll(requestedPages).toEqual([0, 1, 0, 1]);
   await expect(cards(page)).toHaveCount(20);
