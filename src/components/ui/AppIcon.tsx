@@ -27,6 +27,10 @@ import feedback from "../../../images/icon/feedback.svg";
 
 const icons = { home, my, setting, plus, edit, share, export: exportIcon, finished, bin, heart, chevronDown, chevronLeft, chevronRight, chevronUp, camera, person, key, globe, version, changelog, bell, binAlert, google, github, apple, feedback };
 
-export function AppIcon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
+export function AppIcon({ name, size = 20, inheritColor = false }: { name: keyof typeof icons; size?: number; inheritColor?: boolean }) {
+  if (inheritColor) {
+    const mask = `url("${icons[name]}") center / contain no-repeat`;
+    return <span className="app-icon" aria-hidden="true" style={{ width: size, height: size, backgroundColor: "currentColor", mask, WebkitMask: mask }} />;
+  }
   return <img className="app-icon" src={icons[name]} width={size} height={size} alt="" aria-hidden="true" draggable={false} />;
 }

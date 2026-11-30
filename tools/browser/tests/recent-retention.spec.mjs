@@ -42,7 +42,7 @@ for (const ending of ['manual', 'expired', 'unlisted']) {
   });
 }
 
-test('older ended participation remains available past five records and across recent pages', async ({ page }) => {
+test('older ended participation remains available after loading more recent polls', async ({ page }) => {
   const state = await mockApp(page, { accountId: participant });
   const base = state.polls[0];
   state.polls = Array.from({ length: 13 }, (_, index) => ({ ...base,
@@ -54,15 +54,9 @@ test('older ended participation remains available past five records and across r
   await page.goto('/');
   await openRecent(page);
   await expect(recent(page).locator('.my-poll-card')).toHaveCount(10);
-  await recent(page).getByRole('button', { name: '下一页' }).click();
-  await expect(recent(page).locator('.my-poll-card')).toHaveCount(3);
-  await expect(recent(page).getByText('第 2 页')).toBeVisible();
-  await expect(recent(page).getByRole('button', { name: '下一页' })).toBeDisabled();
-  await recent(page).getByRole('button', { name: '上一页' }).click();
-  await expect(recent(page).locator('.my-poll-card')).toHaveCount(10);
+  await recent(page).getByRole('button', { name: '载入更多投票' }).scrollIntoViewIfNeeded();
+  await expect(recent(page).locator('.my-poll-card')).toHaveCount(13);
   await expect(recent(page).locator('.my-poll-card').first()).toContainText('已参与投票 12');
-  await recent(page).getByRole('button', { name: '下一页' }).click();
-  await expect(recent(page).locator('.my-poll-card')).toHaveCount(3);
   await expect(recent(page).locator('.my-poll-card').last()).toContainText('已参与投票 0');
   await recent(page).getByRole('link', { name: '已参与投票 0', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/poll/${pollId}/results`));
