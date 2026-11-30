@@ -1,3 +1,5 @@
+import { usePollTranslation } from "../hooks/usePollTranslation";
+import { PollTranslationControl } from "../components/PollTranslationControl";
 import { useLocale } from "../../../i18n/LocaleProvider";
 import type { MessageKey } from "../../../i18n/catalog";
 import { readDraft, saveDraft, clearDraft, isVoteDraft } from "../utils/drafts";
@@ -18,13 +20,19 @@ import { optionColor } from "../utils/optionColors";
 import pourSoundUrl from "../../../assets/audio/vote-pour.mp3";
 
 export function VotingPage() {
-  const { t, participants } = useLocale();
   const { id = "" } = useParams();
+  return <PollVotingForm key={id} id={id} />;
+}
+
+function PollVotingForm({ id }: { id: string }) {
+  const { t, participants } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = pollReturnTo(location);
   const { polls, loading, error, updatePoll } = usePolls({ pollId: id });
-  const poll = polls.find((item) => item.id === id);
+  const sourcePoll = polls.find((item) => item.id === id);
+  const translation = usePollTranslation(sourcePoll);
+  const poll = translation.poll;
   const { user: accountUser, loading: accountLoading } = useAccount();
   const participant = useParticipant();
   const voter = participant ?? getVoter();
@@ -142,6 +150,7 @@ export function VotingPage() {
   return (
     <PageShell showNavigation={false} backTo={returnTo} title={t("vote.help")}>
       <div className="voting-title"><div className="voting-meta"><StatusPill poll={poll} /><span>{participants(poll.votes.length)}</span></div><h1>{poll.title}</h1>{poll.description && <p>{poll.description}</p>}</div>
+      <PollTranslationControl translation={translation} />
       {!open && <div className="notice-banner">{t("vote.closed")}</div>}
       {draftNotice && <p className="field-hint" role="status">{t(draftNotice)}</p>}
       <OptionCarousel options={poll.options} activeId={activeId} onBrowse={(nextId) => {
@@ -195,7 +204,8 @@ export function VotingPage() {
         </div>
       </section>
       <label className="field-label comment-input-label" htmlFor="vote-comment">{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></label>
-      <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} rows={2} maxLength={200} />
+      <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+      <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
       <button className="purple-button button-full vote-cup-submit" disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
         if (!accountUser) redirectGuestToLogin();

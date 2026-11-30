@@ -108,7 +108,7 @@ export function AuthPage() {
     setPending("email"); setFeedback("");
     try {
       if (!recoveryActive && (mode === "register" || mode === "login")) {
-        const { error } = await verifyEmailCode(cleanEmail, emailCode.trim(), mode === "register" ? "signup" : "email");
+        const { error } = await verifyEmailCode(cleanEmail, emailCode.trim());
         if (error) throw error;
       } else if (recoveryActive) {
         const result = await updatePassword(password);
