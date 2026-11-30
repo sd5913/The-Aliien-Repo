@@ -293,6 +293,7 @@ export default {
   "vote.editable": "투표가 끝나기 전까지 선택을 바꿀 수 있어요.",
   "vote.leaveComment": "댓글 남기기",
   "vote.commentHint": "이 선택지가 마음에 드는 이유를 알려 주세요.",
+  "vote.commentDraftHint": "제출하지 않은 댓글 초안은 이 브라우저에만 저장됩니다.",
   "vote.alreadyVoted": "이미 투표했어요. 마감 전까지 돌아와 수정할 수 있어요.",
   "vote.deleteAndSubmit": "삭제하고 제출",
   "vote.deleteDetails": "댓글은 삭제되고 이번에 고른 선택지는 유지돼요.",
