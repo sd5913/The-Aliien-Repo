@@ -1,4 +1,5 @@
 import Capacitor
+import Photos
 import UIKit
 
 @objc(PollSharingPlugin)
@@ -8,7 +9,8 @@ final class PollSharingPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "detectLink", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readLink", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTicket", returnType: CAPPluginReturnPromise)
     ]
 
     override func load() {
@@ -35,12 +37,67 @@ final class PollSharingPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func readLink(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             let board = UIPasteboard.general
-            guard call.getInt("revision") == board.changeCount else {
+            let revision = board.changeCount
+            guard call.getInt("revision") == revision else {
                 call.resolve(["changed": true])
                 return
             }
-            let value = board.hasURLs ? board.url?.absoluteString : board.string
-            call.resolve(value.map { ["value": $0] } ?? [:])
+
+            func read() {
+                guard revision == board.changeCount else {
+                    call.resolve(["changed": true])
+                    return
+                }
+                let value = board.hasURLs ? board.url?.absoluteString : board.string
+                guard revision == board.changeCount else {
+                    call.resolve(["changed": true])
+                    return
+                }
+                call.resolve(value.map { ["value": $0] } ?? [:])
+            }
+
+            // iOS 16 and later manage paste permission when the app reads the value.
+            if #available(iOS 16.0, *) {
+                read()
+                return
+            }
+            guard let presenter = self.bridge?.viewController,
+                  presenter.viewIfLoaded?.window != nil, presenter.presentedViewController == nil,
+                  let message = call.getString("message"),
+                  let openLabel = call.getString("openLabel"),
+                  let cancelLabel = call.getString("cancelLabel") else {
+                call.resolve()
+                return
+            }
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in call.resolve() })
+            alert.addAction(UIAlertAction(title: openLabel, style: .default) { _ in read() })
+            presenter.present(alert, animated: true)
+        }
+    }
+
+    @objc func saveTicket(_ call: CAPPluginCall) {
+        guard let png = call.getString("png"), let data = Data(base64Encoded: png),
+              UIImage(data: data) != nil else {
+            call.reject("No valid ticket image")
+            return
+        }
+
+        Task { @MainActor in
+            let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard status == .authorized || status == .limited else {
+                call.resolve(["status": "denied"])
+                return
+            }
+
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+                }
+                call.resolve(["status": "saved"])
+            } catch {
+                call.reject("Could not save ticket to Photos")
+            }
         }
     }
 
