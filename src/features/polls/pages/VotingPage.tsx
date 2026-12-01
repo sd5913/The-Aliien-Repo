@@ -50,7 +50,6 @@ function PollVotingForm({ id }: { id: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [pourSequence, setPourSequence] = useState(0);
   const pourAudio = useRef<HTMLAudioElement>(null);
-  const commentInput = useRef<HTMLTextAreaElement>(null);
   const [comment, setComment] = useState("");
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [commentDeleteMode, setCommentDeleteMode] = useState<"comment" | "ballot" | null>(null);
@@ -245,17 +244,27 @@ function PollVotingForm({ id }: { id: string }) {
         </div>
       </section></>}
       <div className="vote-comment-heading">
-        <label className="field-label comment-input-label" htmlFor="vote-comment">{existingComment ? t("comment.mine") : <>{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></>}</label>
+        {commentLocked ? (
+          <h2 className="field-label comment-input-label">{t("comment.mine")}</h2>
+        ) : (
+          <label className="field-label comment-input-label" htmlFor="vote-comment">
+            {existingComment ? t("comment.mine") : <>{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></>}
+          </label>
+        )}
         {existingComment && <div className="vote-comment-actions">
-          {open && commentLocked && <button type="button" className="button-soft" aria-controls="vote-comment" disabled={saving} onClick={() => {
-            setEditingCommentId(existingComment.id);
-            commentInput.current?.focus();
-          }}>{t("common.edit")}</button>}
+          {open && commentLocked && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
           <button type="button" className="vote-comment-delete" disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("comment.delete")}</button>
         </div>}
       </div>
-      <textarea ref={commentInput} id="vote-comment" className="text-input textarea vote-comment-input" value={commentLocked ? existingComment?.text ?? "" : comment} readOnly={!accountUser || commentLocked || saving} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
-      <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t(open ? "vote.commentDraftHint" : "comment.editClosed")}</p>
+      {commentLocked ? (
+        <p className="vote-comment-text">{existingComment?.text}</p>
+      ) : (
+        <>
+          <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser || saving} autoFocus={Boolean(existingComment)} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+          <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
+        </>
+      )}
+      {!open && <p className="field-hint vote-comment-draft-hint">{t("comment.editClosed")}</p>}
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
       {open && <p className="vote-cup-note">{t("vote.editable")}</p>}
       {commentDeleteMode && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!saving) setCommentDeleteMode(null); }} actions={<>

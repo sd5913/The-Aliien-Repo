@@ -27,7 +27,7 @@ export function ResultsPage() {
 }
 
 function PollResults({ id }: { id: string }) {
-  const { t, locale, votes, participants, percent } = useLocale();
+  const { t, votes, participants, percent } = useLocale();
   const location = useLocation();
   const { polls, loading, error, syncError, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
   const navigate = useNavigate();
@@ -117,22 +117,16 @@ function PollResults({ id }: { id: string }) {
   const visibleComments = allCommentsVisible ? poll.comments : ownComments;
   const validTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
 
-  const highest = Math.max(0, ...counts.values());
-  const leaders = poll.options.filter((option) => highest > 0 && counts.get(option.id) === highest);
-  const leaderText = new Intl.ListFormat(locale).format(leaders.map((option) => String.fromCharCode(65 + poll.options.indexOf(option))));
-
   return (
-    <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton}>
+    <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerBadge={<StatusPill poll={poll} />} headerAction={closeButton}>
       <div className="results-redesign">
       <div className="results-heading">
-        <StatusPill poll={poll} />
         <h1>{poll.title}</h1>
         {poll.description && <p>{poll.description}</p>}
         <PollTranslationControl translation={translation} />
         <p>{participants(poll.votes.length)}</p>
       </div>
       {syncError && <p className="field-hint" role="status">{t("results.syncFailed")}</p>}
-      {highest > 0 && <p className="result-leader-summary" role="status">{leaders.length > 1 ? t("results.tie", { leaders: leaderText }) : t(open ? "results.leading" : "results.winner", { leader: leaderText })}</p>}
       <LiquidResults pollId={poll.id} options={poll.options} counts={counts} />
       <section className="results-card" aria-label={t("results.breakdown")}>
         <div className="result-option-list">
