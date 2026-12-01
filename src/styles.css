@@ -344,7 +344,11 @@ h1, h2, h3 { color: var(--deep-purple); }
 .field-label { display: block; margin: 0 0 7px; color: #5b21b6; font-weight: 600; font-size: var(--type-label); line-height: 1.4; }
 .required { color: #ec4899; }
 .optional { color: #ad94c4; font-weight: 500; }
-.text-input { width: 100%; min-height: 45px; margin: 0 0 15px; padding: 11px 13px; border: 1px solid #e9dcf5; border-radius: 14px; outline: none; color: #4c1d95; background: #fffC; font-size: 12px; }
+.text-input { width: 100%; min-height: 45px; margin: 0 0 15px; padding: 11px 13px; border: 1px solid #e9dcf5; border-radius: 14px; outline: none; color: #4c1d95; background: #fffC; font-size: max(var(--text-input-font-size, 12px), var(--text-input-min-font-size, 0px)); }
+@media (pointer: coarse) {
+  /* iOS WebKit can zoom the page when a smaller text field receives focus. */
+  .text-input { --text-input-min-font-size: 16px; }
+}
 .text-input::placeholder { color: #b79fc9; }
 .text-input:focus { border-color: #a78bfa; box-shadow: 0 0 0 3px #8b5cf61a; }
 .textarea { min-height: 76px; resize: vertical; line-height: 1.6; }
@@ -428,7 +432,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .progress-track { height: 9px; border-radius: 999px; overflow: hidden; background: #ede5f6; }
 .progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f9a8d4, #a78bfa, #93c5fd); transition: width .25s ease; }
 .comment-input-label { margin: 18px 0 8px; font-size: var(--type-body); }
-.vote-comment-input { min-height: 74px; margin-bottom: 12px; font-size: var(--type-body); }
+.vote-comment-input { min-height: 74px; margin-bottom: 12px; --text-input-font-size: var(--type-body); }
 .vote-comment-draft-hint { color: var(--ink); font-size: var(--type-caption); }
 .submit-vote { margin: 12px 0 17px; }
 .vote-cup-card { margin: 16px 0 0; padding: 12px 16px 16px; border: 1px solid #fff; border-radius: 25px; background: #ffffff25; box-shadow: 0 5px 18px #7c3aed0c; text-align: center; }
@@ -549,7 +553,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .comment-management-actions button { padding: 3px 4px; border: 0; border-radius: 7px; color: #7c3aed; background: #f3e8ff; font-size: 9px; cursor: pointer; }
 .comment-management-actions .comment-delete-button { color: #be123c; background: #fff1f2; }
 .comment-editor { margin-top: 8px; }
-.comment-editor .text-input { min-height: 70px; margin: 0; background: #fff; font-size: 11px; }
+.comment-editor .text-input { min-height: 70px; margin: 0; background: #fff; --text-input-font-size: 11px; }
 .comment-editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .comment-editor-actions button { min-height: 31px; padding: 0 13px; border: 0; border-radius: 999px; font-size: 10px; font-weight: 700; box-shadow: none; cursor: pointer; }
 .comment-editor-actions .purple-button:disabled { cursor: not-allowed; }
@@ -615,7 +619,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .profile-edit-card .profile-avatar { width: 45px; height: 45px; flex-basis: 45px; border-radius: 16px; font-size: 23px; }
 .profile-edit-card .avatar-options { gap: 7px; margin-bottom: 12px; }
 .profile-edit-card .avatar-option { width: 31px; height: 31px; font-size: 16px; }
-.profile-edit-card .text-input { min-height: 48px; margin-bottom: 9px; font-size: var(--type-card); }
+.profile-edit-card .text-input { min-height: 48px; margin-bottom: 9px; --text-input-font-size: var(--type-card); }
 .profile-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; }
 .profile-edit-actions button { min-height: 44px; padding: 0 15px; border: 0; border-radius: 999px; font-size: var(--type-h4); font-weight: 700; cursor: pointer; }
 .profile-edit-actions .profile-cancel-button { color: #7c3aed; background: #ede9fe; }
@@ -633,7 +637,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .avatar-options { display: flex; gap: 8px; margin-bottom: 14px; }
 .avatar-option { width: 35px; height: 35px; border: 1px solid transparent; border-radius: 13px; background: #f3e8ff; font-size: 18px; cursor: pointer; }
 .avatar-option.selected { border-color: #a78bfa; background: #ede9fe; box-shadow: 0 0 0 2px #c4b5fd66; }
-.profile-form .text-input { min-height: 48px; margin-bottom: 10px; font-size: var(--type-card); }
+.profile-form .text-input { min-height: 48px; margin-bottom: 10px; --text-input-font-size: var(--type-card); }
 .profile-bio-input { min-height: 76px; resize: vertical; }
 .profile-form .field-label { margin-bottom: 5px; }
 .profile-form .purple-button { min-height: 48px; margin-top: 2px; font-size: var(--type-h4); }
@@ -868,7 +872,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .settings-v2 .feedback-fields { display: flex; flex-direction: column; gap: 20px; min-width: 0; margin: 0; padding: 22px 18px; }
 .feedback-fields .field-label { margin-bottom: 8px; font-size: var(--type-body); }
 .feedback-fields .field-label > span { color: #8c759e; font-size: var(--type-caption); font-weight: 400; }
-.feedback-fields .text-input { margin: 0; min-height: 48px; font-size: var(--type-body); background: #ffffffc9; }
+.feedback-fields .text-input { margin: 0; min-height: 48px; --text-input-font-size: var(--type-body); background: #ffffffc9; }
 .feedback-fields textarea.text-input { display: block; min-height: 150px; resize: vertical; line-height: 1.7; }
 .feedback-count { display: block; margin-top: 6px; text-align: right; color: #8c759e; font-size: var(--type-caption); }
 .feedback-upload { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 88px; padding: 16px 12px; border: 1px dashed #c9b3e7; border-radius: 16px; background: #f2eaff80; cursor: pointer; }

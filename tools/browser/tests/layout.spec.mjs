@@ -1,6 +1,31 @@
 import { test, expect } from '@playwright/test';
 import { mockApp, pollId } from './fixtures.mjs';
 
+test.describe('touch input sizing', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  for (const [path, selectors] of [
+    ['/auth', ['#auth-email']],
+    ['/create', ['#poll-title', '#poll-description']],
+    ['/settings/feedback', ['#feedback-title', '#feedback-body']],
+  ]) {
+    test(`text fields on ${path} are at least 16px before and during focus`, async ({ page }) => {
+      await mockApp(page, path === '/auth' ? { accountId: null } : {});
+      await page.goto(path);
+      for (const selector of selectors) {
+        const field = page.locator(selector);
+        await expect(field).toBeVisible();
+        const fontSize = () => field.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+        expect(await fontSize()).toBeGreaterThanOrEqual(16);
+        await field.tap();
+        await expect(field).toBeFocused();
+        expect(await fontSize()).toBeGreaterThanOrEqual(16);
+        await field.blur();
+      }
+    });
+  }
+});
+
 for (const viewport of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 },
   { width: 430, height: 932 }, { width: 1440, height: 1000 }, { width: 1280, height: 720 }]) {
   test(`phone frame and scroll boundaries at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
