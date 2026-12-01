@@ -7,6 +7,7 @@ import { useAccount } from "../../auth/components/AccountProvider";
 import { supabase } from "../../../lib/supabase/client";
 import { saveProfile } from "../services/profiles";
 import { displayAvatar, loadProfileDraft } from "../utils/profile";
+import { AvatarCropDialog } from "../components/AvatarCropDialog";
 
 function limitNickname(value: string) {
   return Array.from(value).slice(0, 20).join("");
@@ -25,26 +26,30 @@ export function EditProfilePage() {
   const [avatar, setAvatar] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [loadedUserId, setLoadedUserId] = useState("");
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const avatarButtonRef = useRef<HTMLButtonElement>(null);
+  const profileReady = Boolean(user && loadedUserId === user.id);
 
   useEffect(() => {
     if (!accountLoading && !user) {
       navigate(`/auth?returnTo=${encodeURIComponent(`/edit-profile${location.search}`)}`, { replace: true });
       return;
     }
-    if (!user) return;
+    if (!user || loadedUserId === user.id) return;
     let active = true;
     void loadProfileDraft(user).then((draft) => {
       if (!active) return;
       setNickname(limitNickname(draft.nickname));
       setBio(draft.bio);
       setAvatar(draft.avatar);
+      setLoadedUserId(user.id);
     });
     return () => { active = false; };
-  }, [user, accountLoading, navigate, location.search]);
+  }, [user, accountLoading, navigate, location.search, loadedUserId]);
 
-  const uploadAvatar = async (file: File) => {
+  const chooseAvatar = (file: File) => {
     setFeedback("");
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setFeedback(t("image.format"));
@@ -54,24 +59,27 @@ export function EditProfilePage() {
       setFeedback(t("profile.avatarTooLarge"));
       return;
     }
-    setUploadingAvatar(true);
-    try {
-      if (!user) throw new Error(t("profile.avatarAccountRequired"));
-      const path = `${user.id}/${crypto.randomUUID()}-${file.name}`;
-      const { error } = await supabase.storage.from("poll-images").upload(path, file, { upsert: false, contentType: file.type });
-      if (error) throw error;
-      const publicUrl = supabase.storage.from("poll-images").getPublicUrl(path).data.publicUrl;
-      setAvatar(publicUrl);
-    } catch (error) {
-      console.error("BothPls: avatar upload failed.", error);
-      setFeedback(t("image.uploadFailed"));
-    } finally {
-      setUploadingAvatar(false);
-    }
+    setAvatarFile(file);
+  };
+
+  const closeCrop = () => {
+    setAvatarFile(null);
+    avatarButtonRef.current?.focus();
+  };
+
+  const uploadAvatar = async (image: Blob) => {
+    if (!user) throw new Error(t("profile.avatarAccountRequired"));
+    const path = `${user.id}/${crypto.randomUUID()}.png`;
+    const bucket = supabase.storage.from("poll-images");
+    const { error } = await bucket.upload(path, image, { upsert: false, contentType: image.type });
+    if (error) throw error;
+    setAvatar(bucket.getPublicUrl(path).data.publicUrl);
+    closeCrop();
   };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (avatarFile || saving || !profileReady) return;
     const cleanNickname = nickname.trim();
     if (Array.from(cleanNickname).length < 2) {
       setFeedback(t("profile.nicknameRequired"));
@@ -120,12 +128,12 @@ export function EditProfilePage() {
         <label className="field-label">{t("guest.avatar")}</label>
         <div className="avatar-picker-row">
           <button
+            ref={avatarButtonRef}
             type="button"
-            className={`avatar-edit-button${uploadingAvatar ? " is-busy" : ""}`}
+            className="avatar-edit-button"
             onClick={() => avatarInputRef.current?.click()}
-            disabled={uploadingAvatar}
+            disabled={saving || !profileReady}
             aria-label={t("profile.changeAvatar")}
-            aria-busy={uploadingAvatar}
           >
             {avatar.startsWith("http") ? (
               <img className="profile-avatar" src={avatar} alt="" />
@@ -135,7 +143,7 @@ export function EditProfilePage() {
             <span className="avatar-edit-badge" aria-hidden="true"><AppIcon name="camera" size={14} /></span>
           </button>
           <div className="avatar-picker-copy">
-            <span>{uploadingAvatar ? t("profile.avatarUploading") : t("profile.avatarFormats")}</span>
+            <span>{t("profile.avatarFormats")}</span>
           </div>
           <input
             ref={avatarInputRef}
@@ -145,7 +153,7 @@ export function EditProfilePage() {
             hidden
             onChange={(event) => {
               const file = event.target.files?.[0];
-              if (file) void uploadAvatar(file);
+              if (file) chooseAvatar(file);
               event.target.value = "";
             }}
           />
@@ -168,10 +176,11 @@ export function EditProfilePage() {
           onChange={(event) => setBio(event.target.value)}
         />
         {feedback && <p className="settings-feedback" role="alert">{feedback}</p>}
-        <button className="purple-button button-full" type="submit" disabled={saving}>
+        <button className="purple-button button-full" type="submit" disabled={saving || Boolean(avatarFile) || !profileReady}>
           {saving ? t("common.saving") : t("profile.save")}
         </button>
       </form>
+      {avatarFile && profileReady && <AvatarCropDialog file={avatarFile} onCancel={closeCrop} onApply={uploadAvatar} />}
     </PageShell>
   );
 }
