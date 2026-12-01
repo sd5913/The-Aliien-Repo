@@ -1,4 +1,5 @@
 import Capacitor
+import Photos
 import UIKit
 
 @objc(PollSharingPlugin)
@@ -8,7 +9,8 @@ final class PollSharingPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "detectLink", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readLink", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTicket", returnType: CAPPluginReturnPromise)
     ]
 
     override func load() {
@@ -71,6 +73,31 @@ final class PollSharingPlugin: CAPPlugin, CAPBridgedPlugin {
             alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in call.resolve() })
             alert.addAction(UIAlertAction(title: openLabel, style: .default) { _ in read() })
             presenter.present(alert, animated: true)
+        }
+    }
+
+    @objc func saveTicket(_ call: CAPPluginCall) {
+        guard let png = call.getString("png"), let data = Data(base64Encoded: png),
+              UIImage(data: data) != nil else {
+            call.reject("No valid ticket image")
+            return
+        }
+
+        Task { @MainActor in
+            let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard status == .authorized || status == .limited else {
+                call.resolve(["status": "denied"])
+                return
+            }
+
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+                }
+                call.resolve(["status": "saved"])
+            } catch {
+                call.reject("Could not save ticket to Photos")
+            }
         }
     }
 

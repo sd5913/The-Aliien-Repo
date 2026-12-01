@@ -8,10 +8,10 @@ const copiedUrl = publicOrigin + pollPath;
 async function mockSharingBridge(page, value) {
   await page.addInitScript(value => {
     window.CapacitorCustomPlatform = { name: 'ios' };
-    const clipboard = window.mockPollClipboard = { value, revision: 1, reads: [], shares: [] };
+    const clipboard = window.mockPollClipboard = { value, revision: 1, reads: [], shares: [], saves: [] };
     window.Capacitor = {
       PluginHeaders: [{ name: 'PollSharing', methods: [
-        ...['detectLink', 'readLink', 'share', 'removeListener'].map(name => ({ name, rtype: 'promise' })),
+        ...['detectLink', 'readLink', 'share', 'saveTicket', 'removeListener'].map(name => ({ name, rtype: 'promise' })),
         { name: 'addListener', rtype: 'callback' },
       ] }],
       nativeCallback: (_plugin, _method, _options, callback) => {
@@ -31,6 +31,15 @@ async function mockSharingBridge(page, value) {
           });
         }
         if (method === 'share') clipboard.shares.push(options);
+        if (method === 'saveTicket') {
+          clipboard.saves.push(options);
+          return new Promise((resolve, reject) => {
+            clipboard.finishSave = status => {
+              if (status === 'failed') reject(new Error('Photos write failed'));
+              else resolve({ status });
+            };
+          });
+        }
       },
     };
   }, value);
@@ -101,3 +110,36 @@ test('iOS shares the public link and PNG through the system bridge', async ({ pa
   expect(await page.evaluate(() => window.mockPollClipboard.reads)).toEqual([]);
   expect(await page.evaluate(() => window.shareClipboardWrites)).toEqual([]);
 });
+
+for (const [status, message] of [
+  ['saved', '票根已保存到相册。'],
+  ['denied', '请在 iPhone 设置中允许 BothPls 添加照片，再试一次。'],
+  ['failed', '无法保存票根到相册，请重试。'],
+]) {
+  test(`iOS reports the Photos result when the save is ${status}`, async ({ page }) => {
+    await mockSharingBridge(page, null);
+    await mockApp(page);
+    await page.goto(pollPath + '/results');
+    await page.getByRole('button', { name: '管理投票' }).click();
+    await page.getByRole('button', { name: '分享投票' }).click();
+
+    await expect(page.getByText('保存票根时，BothPls 需要添加照片的权限。')).toBeVisible();
+    const preview = page.locator('.share-ticket-preview');
+    await expect(preview.locator('img')).toHaveCSS('pointer-events', 'none');
+    const contextMenuBlocked = await preview.evaluate(element => !element.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+    ));
+    expect(contextMenuBlocked).toBe(true);
+    const saves = () => page.evaluate(() => window.mockPollClipboard.saves);
+    expect(await saves()).toEqual([]);
+
+    const save = page.getByRole('button', { name: '保存到相册' });
+    await save.click();
+    await expect.poll(saves).toEqual([{ png: expect.stringMatching(/^iVBORw0KGgo/) }]);
+    await expect(save).toBeDisabled();
+    await expect(page.getByText('票根已保存到相册。')).toHaveCount(0);
+    await page.evaluate(status => window.mockPollClipboard.finishSave(status), status);
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(save).toBeEnabled();
+  });
+}

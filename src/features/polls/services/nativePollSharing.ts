@@ -5,6 +5,7 @@ export const nativePollSharing = registerPlugin<{
   readLink(options: { revision: number; message: string; openLabel: string; cancelLabel: string }):
     Promise<{ value?: string; changed?: boolean }>;
   share(item: { url: string } | { png: string }): Promise<void>;
+  saveTicket(item: { png: string }): Promise<{ status: "saved" | "denied" }>;
   addListener(event: "foreground", listener: () => void): Promise<PluginListenerHandle>;
 }>("PollSharing");
 

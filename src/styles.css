@@ -751,6 +751,8 @@ h1, h2, h3 { color: var(--deep-purple); }
 .share-close { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid #e7d7fa; border-radius: 50%; font-size: 26px; line-height: 1; background: #fff9; cursor: pointer; }
 .share-ticket-preview { filter: drop-shadow(0 8px 10px #69409c20); min-height: 160px; }
 .share-ticket-preview img { display: block; width: 100%; height: auto; }
+.share-ticket-preview-ios { -webkit-touch-callout: none; }
+.share-ticket-preview-ios img { pointer-events: none; }
 .share-ticket-preview p { padding: 40px 12px; text-align: center; font-size: 13px; }
 .share-dialog-actions { display: flex; margin-top: 22px; }
 .share-dialog-actions > * { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 24px; border: 1px solid #d9c9f4; border-radius: 20px; background: linear-gradient(135deg, #f7f2ff 0%, #e9defb 100%); box-shadow: 0 4px 14px #69409c18; color: var(--deep-purple); font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
