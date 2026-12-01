@@ -129,7 +129,7 @@ function PollResults({ id }: { id: string }) {
         <h1>{poll.title}</h1>
         {poll.description && <p>{poll.description}</p>}
         <PollTranslationControl translation={translation} />
-        <p>{participants(poll.votes.length)} · {t("results.proportions")}</p>
+        <p>{participants(poll.votes.length)}</p>
       </div>
       {syncError && <p className="field-hint" role="status">{t("results.syncFailed")}</p>}
       {highest > 0 && <p className="result-leader-summary" role="status">{leaders.length > 1 ? t("results.tie", { leaders: leaderText }) : t(open ? "results.leading" : "results.winner", { leader: leaderText })}</p>}
@@ -171,7 +171,6 @@ function PollResults({ id }: { id: string }) {
             onDelete={owner ? setDeletingComment : undefined} />
         </section>
       )}
-      {!allCommentsVisible && <p className="empty-inline">{t("comment.afterClose")}</p>}
       {!open && ownComments.length > 0 && !owner && <p className="empty-inline">{t("results.locked")}</p>}
       {!owner && (open || ownComments.length > 0) && (
         <Link

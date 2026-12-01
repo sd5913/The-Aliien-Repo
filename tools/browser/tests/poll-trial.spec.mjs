@@ -27,6 +27,8 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   const savedVote = state.votes[0];
   await expect(page.getByRole('heading', { name: '我的留言' })).toBeVisible();
   await expect(page.getByText('试用留言', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('试用留言', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: '修改我的投票' }).click();
   await page.reload();
@@ -102,6 +104,9 @@ for (const closed of [false, true]) {
     const manageVote = page.getByRole('link', { name: '修改我的投票' });
     await page.goto(closed ? '/poll/' + pollId : results);
     await expect(page).toHaveURL((url) => url.pathname === results);
+    await expect(page.getByText('1 位朋友参与', { exact: true })).toBeVisible();
+    await expect(page.getByText('结果按得票比例显示', { exact: false })).toHaveCount(0);
+    await expect(page.getByText(/投票结束后.*公开/)).toHaveCount(0);
     await expect(page.getByText('我的已提交理由', { exact: true })).toBeVisible();
     await expect(page.getByText('另一位朋友的理由', { exact: true })).toHaveCount(closed ? 1 : 0);
     await expect(page.locator('.comment-row button')).toHaveCount(0);
