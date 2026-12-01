@@ -101,7 +101,7 @@ function PollVotingForm({ id }: { id: string }) {
   const letter = (index: number) => String.fromCharCode(65 + index);
   const selectedIndex = poll.options.findIndex((option) => option.id === selectedId);
   const selectedOption = selectedIndex >= 0 ? poll.options[selectedIndex] : undefined;
-  const commentLocked = Boolean(existingComment && existingComment.id !== editingCommentId);
+  const commentLocked = !open || Boolean(existingComment && existingComment.id !== editingCommentId);
   const submittedComment = (commentLocked ? existingComment?.text ?? "" : comment).trim();
   const resultsPath = pollPath(poll.id, "results", returnTo);
   const selectionColor = optionColor(selectedOption ?? activeOption, selectedOption ? selectedIndex : activeIndex);
@@ -118,10 +118,10 @@ function PollVotingForm({ id }: { id: string }) {
   const saveVote = async () => {
     if (saving) return;
     if (!accountUser) { redirectGuestToLogin(); return; }
+    if (!isPollOpen(poll)) { setToast("vote.closed"); return; }
+    if (!selectedId) { setToast("vote.chooseFirst"); return; }
     const updatedComment = existingComment && submittedComment && submittedComment !== existingComment.text ? existingComment : null;
-    const commentOnly = updatedComment && (!open || existingVote?.selectedOptionId === selectedId);
-    if (!commentOnly && !isPollOpen(poll)) { navigate(resultsPath, { replace: true }); return; }
-    if (!commentOnly && !selectedId) { setToast("vote.chooseFirst"); return; }
+    const commentOnly = updatedComment && existingVote?.selectedOptionId === selectedId;
     try {
       setSaving(true);
       if (commentOnly) {
@@ -141,8 +141,8 @@ function PollVotingForm({ id }: { id: string }) {
       navigate(resultsPath, commentOnly ? { state: { commentFeedback: "comment.updated" } } : undefined);
     } catch (error) {
       console.error("Could not save vote.", error);
-      if (error instanceof Error && /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(error.message)) {
-        setToast("vote.closed");
+      if (error && typeof error === "object" && "message" in error && /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(String(error.message))) {
+        setToast(commentOnly ? "comment.editClosed" : "vote.closed");
       } else setToast(commentOnly ? "comment.saveFailed" : "vote.saveFailed");
     } finally { setSaving(false); }
   };
@@ -247,16 +247,15 @@ function PollVotingForm({ id }: { id: string }) {
       <div className="vote-comment-heading">
         <label className="field-label comment-input-label" htmlFor="vote-comment">{existingComment ? t("comment.mine") : <>{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></>}</label>
         {existingComment && <div className="vote-comment-actions">
-          {commentLocked && <button type="button" className="button-soft" aria-controls="vote-comment" disabled={saving} onClick={() => {
+          {open && commentLocked && <button type="button" className="button-soft" aria-controls="vote-comment" disabled={saving} onClick={() => {
             setEditingCommentId(existingComment.id);
             commentInput.current?.focus();
           }}>{t("common.edit")}</button>}
-          {!open && !commentLocked && <button type="button" className="button-soft" disabled={saving || !submittedComment || submittedComment === existingComment.text} onClick={() => void saveVote()}>{t(saving ? "common.saving" : "common.save")}</button>}
           <button type="button" className="vote-comment-delete" disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("comment.delete")}</button>
         </div>}
       </div>
-      <textarea ref={commentInput} id="vote-comment" className="text-input textarea vote-comment-input" value={commentLocked ? existingComment?.text : comment} readOnly={!accountUser || commentLocked || saving} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
-      <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
+      <textarea ref={commentInput} id="vote-comment" className="text-input textarea vote-comment-input" value={commentLocked ? existingComment?.text ?? "" : comment} readOnly={!accountUser || commentLocked || saving} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+      <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t(open ? "vote.commentDraftHint" : "comment.editClosed")}</p>
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
       {open && <p className="vote-cup-note">{t("vote.editable")}</p>}
       {commentDeleteMode && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!saving) setCommentDeleteMode(null); }} actions={<>

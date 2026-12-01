@@ -120,7 +120,12 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
         if (!comment || !accountId || !(author || (name === 'delete_comment' && poll?.owner_id === accountId))) {
           return reject({ code: '42501', message: 'COMMENT_MANAGEMENT_FORBIDDEN' });
         }
-        if (name === 'update_comment') comment.body = body.p_body.trim();
+        if (name === 'update_comment') {
+          if (poll.status === 'closed' || (poll.closed_at && Date.parse(poll.closed_at) <= Date.now())) {
+            return reject({ code: '22023', message: 'POLL_CLOSED' });
+          }
+          comment.body = body.p_body.trim();
+        }
         else state.comments = state.comments.filter((item) => item.id !== comment.id);
         return reply(null);
       }

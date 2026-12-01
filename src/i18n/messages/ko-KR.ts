@@ -322,6 +322,7 @@ export default {
   "comment.empty": "아직 댓글이 없어요. 친구들의 의견이 여기에 표시돼요.",
   "comment.anonymous": "익명 친구",
   "comment.edit": "댓글 수정",
+  "comment.editClosed": "투표가 종료되어 댓글을 수정할 수 없어요.",
   "comment.editBy": "{name} 님의 댓글 수정",
   "comment.deleteBy": "{name} 님의 댓글 삭제",
   "comment.saveFailed": "댓글을 저장하지 못했어요. 연결 상태나 권한을 확인한 뒤 다시 시도해 주세요.",

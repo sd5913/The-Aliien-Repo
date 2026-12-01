@@ -322,6 +322,7 @@ export default {
   "comment.empty": "No comments yet. Here's where your friends' thoughts will appear.",
   "comment.anonymous": "Anonymous friend",
   "comment.edit": "Edit comment",
+  "comment.editClosed": "Voting has ended. Comments can no longer be edited.",
   "comment.editBy": "Edit comment by {name}",
   "comment.deleteBy": "Delete comment by {name}",
   "comment.saveFailed": "Could not save the comment. Check your connection or permissions and try again.",

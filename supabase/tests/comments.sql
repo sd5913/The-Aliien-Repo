@@ -35,8 +35,31 @@ do $$ declare s record; begin
   assert (select count(*) from public.own_comments(s.participant_a,repeat('c',64)))=0,'Clearing comment removes own comment only';
   perform set_config('request.jwt.claims',jsonb_build_object('sub',s.participant_b,'role','authenticated')::text,true);
   assert (select count(*) from public.own_comments(s.participant_b,repeat('d',64)))=1;
+  perform public.update_comment(
+    (select id from public.own_comments(s.participant_b,repeat('d',64))),
+    s.participant_b,repeat('d',64),'进行中修改理由'
+  );
+  assert (select body from public.own_comments(s.participant_b,repeat('d',64)))='进行中修改理由';
   assert (select count(*) from public.votes where poll_id=s.poll_id)=2,'Comment deletion must not delete votes';
 end $$;
+
+reset role;
+update public.polls set closed_at=clock_timestamp()-interval '1 second'
+where id=(select poll_id from pg_temp.comment_test_state);
+set local role authenticated;
+do $$ declare s record; comment_id uuid; begin
+  select * into s from pg_temp.comment_test_state;
+  select id into comment_id from public.own_comments(s.participant_b,repeat('d',64));
+  begin
+    perform public.update_comment(comment_id,s.participant_b,repeat('d',64),'到期后修改理由');
+    raise exception 'Expired comment edit unexpectedly allowed';
+  exception when invalid_parameter_value then
+    assert sqlerrm='POLL_CLOSED';
+  end;
+  assert (select body from public.own_comments(s.participant_b,repeat('d',64)))='进行中修改理由';
+end $$;
+reset role;
+update public.polls set closed_at=null where id=(select poll_id from pg_temp.comment_test_state);
 
 -- A fresh browser has no participant token but sees the same public server data
 -- after closing; no localStorage or author identity is involved in this read.
@@ -67,8 +90,13 @@ set local role authenticated;
 do $$ declare s record; comment_id uuid; begin
   select * into s from pg_temp.comment_test_state;
   select id into comment_id from public.poll_comments where poll_id=s.poll_id;
-  perform public.update_comment(comment_id,s.participant_b,repeat('d',64),'结束后修改自己的理由');
-  assert (select body from public.poll_comments where id=comment_id)='结束后修改自己的理由';
+  begin
+    perform public.update_comment(comment_id,s.participant_b,repeat('d',64),'结束后修改自己的理由');
+    raise exception 'Closed comment edit unexpectedly allowed';
+  exception when invalid_parameter_value then
+    assert sqlerrm='POLL_CLOSED';
+  end;
+  assert (select body from public.poll_comments where id=comment_id)='进行中修改理由';
   begin perform public.update_comment(comment_id,s.participant_a,repeat('c',64),'冒名修改');
     raise exception 'Non-author edit allowed'; exception when insufficient_privilege then null; end;
   begin perform public.update_comment(comment_id,s.participant_b,repeat('d',64),'');
@@ -113,5 +141,5 @@ do $$ declare s record; comment_id uuid; begin
 end $$;
 reset role;
 select jsonb_build_object('passed',array['ongoing_comments_hidden','own_comment_restoration','impersonation_denied','raw_write_denied','atomic_ballot_validation',
-  'single_comment_upsert','clear_comment_preserves_vote','owner_moderation_read','closed_public_cross_device_read','closed_ballot_denied','author_edit_after_close','non_author_edit_denied','anonymous_delete_denied','author_delete','non_owner_delete_denied','owner_moderation_delete','comment_changes_preserve_votes']) as verification;
+  'single_comment_upsert','clear_comment_preserves_vote','owner_moderation_read','closed_public_cross_device_read','closed_ballot_denied','author_edit_while_open','author_edit_after_deadline_denied','author_edit_after_close_denied','non_author_edit_denied','anonymous_delete_denied','author_delete','non_owner_delete_denied','owner_moderation_delete','comment_changes_preserve_votes']) as verification;
 rollback;

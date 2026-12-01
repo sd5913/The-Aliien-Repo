@@ -65,6 +65,28 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await expect(comment).toHaveValue('');
 });
 
+test('a comment edit is rejected if the poll closes before the browser refreshes', async ({ page }) => {
+  const voter = '10000000-0000-4000-8000-000000000099';
+  const state = await mockApp(page, { accountId: voter });
+  const vote = { id: 'vote-1', poll_id: pollId, voter_id: voter, ranking: [optionA], created_at: state.polls[0].created_at };
+  state.votes = [vote];
+  state.comments = [
+    { id: 'mine', poll_id: pollId, voter_id: voter, nickname: '测试账号', body: '已提交的留言', option_id: optionA, created_at: vote.created_at },
+  ];
+
+  await page.goto('/poll/' + pollId + '/results');
+  await page.getByRole('link', { name: '修改我的投票' }).click();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.locator('#vote-comment').fill('未保存的修改');
+  state.polls[0].status = 'closed';
+  await page.getByRole('button', { name: '提交修改' }).click();
+
+  await expect(page.getByText('投票已结束，留言不能编辑。')).toBeVisible();
+  expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(1);
+  expect(state.comments[0].body).toBe('已提交的留言');
+  expect(state.votes).toEqual([vote]);
+});
+
 for (const closed of [false, true]) {
   test(`${closed ? 'closed' : 'open'} public results are read-only for voters and deletion requires confirmation on the edit page`, async ({ page }) => {
     const voter = '10000000-0000-4000-8000-000000000099';
@@ -94,12 +116,9 @@ for (const closed of [false, true]) {
       await page.reload();
       await expect(page.locator('.vote-cup-confirm')).toHaveCount(0);
       await expect(page.getByRole('button', { name: '提交修改' })).toHaveCount(0);
-      await edit.click();
-      await comment.fill('结束后修改的留言');
-      await page.getByRole('button', { name: '保存', exact: true }).click();
-      await expect(page.getByText('结束后修改的留言', { exact: true })).toBeVisible();
-      await expect(page.locator('.comment-row button')).toHaveCount(0);
-      await manageVote.click();
+      await expect(edit).toHaveCount(0);
+      await expect(comment).not.toBeEditable();
+      await expect(comment).toHaveAccessibleDescription('投票已结束，留言不能编辑。');
     }
 
     await remove.click();
@@ -109,12 +128,15 @@ for (const closed of [false, true]) {
     await expect(remove).toBeVisible();
     expect(state.calls.filter(({ name }) => name === 'delete_comment')).toHaveLength(0);
 
-    await edit.click();
-    await comment.fill('未提交的留言草稿');
+    if (!closed) {
+      await edit.click();
+      await comment.fill('未提交的留言草稿');
+    }
     await remove.click();
     await dialog.getByRole('button', { name: '删除留言' }).click();
     await expect(page.getByText('留言已删除，投票选择维持不变')).toBeVisible();
-    await expect(page.getByText(closed ? '结束后修改的留言' : '我的已提交理由', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('我的已提交理由', { exact: true })).toHaveCount(0);
+    expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(0);
     expect(state.calls.filter(({ name }) => name === 'delete_comment')).toMatchObject([{ body: { p_comment_id: 'mine', p_voter_id: voter } }]);
     expect(state.calls.filter(({ name }) => name === 'submit_ballot')).toHaveLength(0);
     expect(state.votes).toEqual([vote]);
