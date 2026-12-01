@@ -108,7 +108,23 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
         }
         return reply(null);
       }
-      return reply(name === 'own_comments' ? [] : null);
+      if (name === 'own_comments') {
+        const pollId = url.searchParams.get('poll_id')?.slice(3);
+        return reply((state.comments ?? []).filter((comment) =>
+          accountId && body.p_voter_id === accountId && comment.voter_id === accountId && (!pollId || comment.poll_id === pollId)));
+      }
+      if (name === 'update_comment' || name === 'delete_comment') {
+        const comment = state.comments?.find((item) => item.id === body.p_comment_id);
+        const poll = state.polls.find((item) => item.id === comment?.poll_id);
+        const author = accountId && body.p_voter_id === accountId && comment?.voter_id === accountId;
+        if (!comment || !accountId || !(author || (name === 'delete_comment' && poll?.owner_id === accountId))) {
+          return reject({ code: '42501', message: 'COMMENT_MANAGEMENT_FORBIDDEN' });
+        }
+        if (name === 'update_comment') comment.body = body.p_body.trim();
+        else state.comments = state.comments.filter((item) => item.id !== comment.id);
+        return reply(null);
+      }
+      return reply(null);
     }
     if (url.pathname.startsWith('/rest/v1/')) state.requests.push({ path: url.pathname, search: url.search, prefer: request.headers().prefer });
     if (url.pathname === '/rest/v1/polls') {
@@ -139,7 +155,13 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
       if (poll?.startsWith('in.(')) votes = votes.filter(vote => poll.slice(4, -1).split(',').includes(vote.poll_id));
       return reply(url.searchParams.get('select') === 'poll_id' ? votes.map(vote => ({ poll_id: vote.poll_id })) : votes);
     }
-    if (url.pathname === '/rest/v1/poll_comments') return reply(state.comments ?? []);
+    if (url.pathname === '/rest/v1/poll_comments') {
+      const pollId = url.searchParams.get('poll_id')?.slice(3);
+      return reply((state.comments ?? []).filter((comment) => {
+        const poll = state.polls.find((item) => item.id === comment.poll_id);
+        return (!pollId || pollId === comment.poll_id) && (poll?.status === 'closed' || poll?.owner_id === accountId);
+      }));
+    }
     // Production still has no deployed profiles table: mirroring must never block a profile save.
     if (url.pathname === '/rest/v1/profiles') {
       (state.profileWrites ??= []).push({ method: request.method(), body: request.method() === 'GET' ? null : request.postDataJSON() });

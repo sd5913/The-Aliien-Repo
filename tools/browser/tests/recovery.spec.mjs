@@ -58,6 +58,7 @@ test('switching poll links closes the previous poll’s comment deletion dialog'
   await page.goto('/poll/' + pollId);
   const comment = page.locator('#vote-comment');
   await expect(comment).toHaveValue('第一份投票的留言');
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
   await comment.fill('');
   await page.getByRole('button', { name: '提交修改' }).click();
   const deleteDialog = page.getByRole('dialog', { name: '确定删除这则留言？' });

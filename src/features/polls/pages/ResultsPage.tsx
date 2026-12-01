@@ -4,6 +4,7 @@ import { useLocale } from "../../../i18n/LocaleProvider";
 import type { MessageKey } from "../../../i18n/catalog";
 import { useAccount } from "../../auth/components/AccountProvider";
 import { pollPath, pollReturnTo } from "../utils/navigation";
+import { isVoteDraft, readDraft, saveDraft } from "../utils/drafts";
 import { useSharePoll } from "../components/ShareProvider";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
@@ -22,8 +23,12 @@ import { AppIcon } from "../../../components/ui/AppIcon";
 import { LoadingState } from "../../../components/ui/LoadingState";
 
 export function ResultsPage() {
-  const { t, locale, votes, participants, percent } = useLocale();
   const { id = "" } = useParams();
+  return <PollResults key={id} id={id} />;
+}
+
+function PollResults({ id }: { id: string }) {
+  const { t, locale, votes, participants, percent } = useLocale();
   const location = useLocation();
   const { polls, loading, error, syncError, editComment, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
   const navigate = useNavigate();
@@ -42,7 +47,9 @@ export function ResultsPage() {
   const voter = getVoter();
   const [deletingComment, setDeletingComment] = useState<PollComment | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
-  const [commentFeedback, setCommentFeedback] = useState<MessageKey | "">(location.state?.published ? "results.published" : location.state?.saved ? "results.saved" : "");
+  const [commentFeedback, setCommentFeedback] = useState<MessageKey | "">(
+    location.state?.commentUpdated ? "comment.updated" : location.state?.published ? "results.published" : location.state?.saved ? "results.saved" : "",
+  );
   const shareResult = async () => {
     if (!poll || !isPollOwner(poll, accountUser?.id ?? "")) return;
     const url = `${window.location.origin}/poll/${encodeURIComponent(poll.id)}/results`;
@@ -58,6 +65,11 @@ export function ResultsPage() {
     setCommentBusy(true);
     try {
       await deleteComment(id, deletingComment.id);
+      if (deletingComment.voter.id === voter.id) {
+        const draftKey = `bothpls:draft:vote:${voter.id}:${id}`;
+        const draft = readDraft(draftKey, isVoteDraft);
+        if (draft) saveDraft(draftKey, { ...draft, comment: "" });
+      }
       setDeletingComment(null);
       setCommentFeedback("comment.deleted");
     } catch {
@@ -104,7 +116,8 @@ export function ResultsPage() {
   });
   const open = isPollOpen(poll);
   const owner = isPollOwner(poll, accountUser?.id ?? "");
-  const commentsVisible = !open || owner;
+  const allCommentsVisible = !open || owner;
+  const visibleComments = allCommentsVisible ? poll.comments : poll.comments.filter((comment) => comment.voter.id === voter.id);
   const validTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
 
   const highest = Math.max(0, ...counts.values());
@@ -146,23 +159,23 @@ export function ResultsPage() {
           </p>
         )}
       </section>
-      {!commentsVisible && <p className="empty-inline">{t("comment.afterClose")}</p>}
-      {commentsVisible && (
+      {(allCommentsVisible || visibleComments.length > 0) && (
         <section className="comments-section">
           <div className="section-title-row">
             <div>
-              <span className="eyebrow">{open && owner ? t("comment.ownerOnly") : t("comment.reasons")}</span>
+              {allCommentsVisible && <span className="eyebrow">{open ? t("comment.ownerOnly") : t("comment.reasons")}</span>}
               <h2>
-                {t("comment.heading")}{" "}
-                <span className="heading-count">{t("comment.count", { count: poll.comments.length })}</span>
+                {t(allCommentsVisible ? "comment.heading" : "comment.mine")}{" "}
+                {allCommentsVisible && <span className="heading-count">{t("comment.count", { count: visibleComments.length })}</span>}
               </h2>
             </div>
           </div>
-          <CommentList comments={poll.comments} options={poll.options} currentVoterId={voter.id} isPollOwner={owner}
-            onEdit={async (comment, text) => { await editComment(id, comment.id, text); setCommentFeedback("comment.updated"); }}
+          <CommentList comments={visibleComments} options={poll.options} currentVoterId={voter.id || undefined} isPollOwner={owner}
+            onEdit={allCommentsVisible ? async (comment, text) => { await editComment(id, comment.id, text); setCommentFeedback("comment.updated"); } : undefined}
             onDelete={setDeletingComment} />
         </section>
       )}
+      {!allCommentsVisible && <p className="empty-inline">{t("comment.afterClose")}</p>}
       {!open ? (
         <div className="locked-bottom">{t("results.locked")}</div>
       ) : !owner && (

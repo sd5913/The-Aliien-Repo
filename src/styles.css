@@ -427,7 +427,9 @@ h1, h2, h3 { color: var(--deep-purple); }
 .vote-progress-top strong { color: #7c3aed; }
 .progress-track { height: 9px; border-radius: 999px; overflow: hidden; background: #ede5f6; }
 .progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f9a8d4, #a78bfa, #93c5fd); transition: width .25s ease; }
-.comment-input-label { margin: 18px 0 8px; font-size: var(--type-body); }
+.vote-comment-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.vote-comment-heading button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font-size: var(--type-caption); font-weight: 700; cursor: pointer; }
+.comment-input-label { margin: 0; font-size: var(--type-body); }
 .vote-comment-input { min-height: 74px; margin-bottom: 12px; font-size: var(--type-body); }
 .vote-comment-draft-hint { color: var(--ink); font-size: var(--type-caption); }
 .submit-vote { margin: 12px 0 17px; }

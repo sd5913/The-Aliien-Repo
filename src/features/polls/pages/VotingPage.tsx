@@ -29,7 +29,7 @@ function PollVotingForm({ id }: { id: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = pollReturnTo(location);
-  const { polls, loading, error, updatePoll } = usePolls({ pollId: id });
+  const { polls, loading, error, updatePoll, editComment } = usePolls({ pollId: id });
   const sourcePoll = polls.find((item) => item.id === id);
   const translation = usePollTranslation(sourcePoll);
   const poll = translation.poll;
@@ -50,7 +50,9 @@ function PollVotingForm({ id }: { id: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [pourSequence, setPourSequence] = useState(0);
   const pourAudio = useRef<HTMLAudioElement>(null);
+  const commentInput = useRef<HTMLTextAreaElement>(null);
   const [comment, setComment] = useState("");
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [confirmCommentDelete, setConfirmCommentDelete] = useState(false);
   const [toast, setToast] = useState<MessageKey | "">("");
   const authRedirecting = useRef(false);
@@ -99,6 +101,8 @@ function PollVotingForm({ id }: { id: string }) {
   const letter = (index: number) => String.fromCharCode(65 + index);
   const selectedIndex = poll.options.findIndex((option) => option.id === selectedId);
   const selectedOption = selectedIndex >= 0 ? poll.options[selectedIndex] : undefined;
+  const commentLocked = Boolean(existingComment && existingComment.id !== editingCommentId);
+  const submittedComment = (commentLocked ? existingComment?.text ?? "" : comment).trim();
   const selectionColor = optionColor(selectedOption ?? activeOption, selectedOption ? selectedIndex : activeIndex);
   const redirectGuestToLogin = () => {
     if (accountUser || authRedirecting.current) return;
@@ -117,30 +121,34 @@ function PollVotingForm({ id }: { id: string }) {
     if (!selectedId) { setToast("vote.chooseFirst"); return; }
     const now = new Date().toISOString();
     const voteId = existingVote?.id ?? crypto.randomUUID();
+    const commentOnly = existingComment && existingVote?.selectedOptionId === selectedId &&
+      submittedComment && submittedComment !== existingComment.text;
     try {
       setSaving(true);
-      await updatePoll(poll.id, (current) => {
+      if (commentOnly) {
+        await editComment(poll.id, existingComment.id, submittedComment);
+      } else await updatePoll(poll.id, (current) => {
         const vote = { id: voteId, voter, selectedOptionId: selectedId, ranking: [selectedId], submittedAt: now };
         // Replace this voter's comment instead of filtering by a vote id that
         // the database regenerates; keeps exactly one comment per voter.
         // 按投票者身份替换评论，保证一人一条，重复提交不会留下旧评论。
         const comments = current.comments.filter((item) => item.voter.id !== voter.id);
-        if (comment.trim()) comments.push({ id: crypto.randomUUID(), voter, text: comment.trim(), createdAt: now, optionId: selectedId });
+        if (submittedComment) comments.push({ id: crypto.randomUUID(), voter, text: submittedComment, createdAt: now, optionId: selectedId });
         return { ...current, votes: [...current.votes.filter((item) => item.voter.id !== voter.id), vote], comments };
       });
       clearDraft(draftKey);
-      navigate(pollPath(poll.id, "results", returnTo));
+      navigate(pollPath(poll.id, "results", returnTo), commentOnly ? { state: { commentUpdated: true } } : undefined);
     } catch (error) {
       console.error("Could not save vote.", error);
       if (error instanceof Error && /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(error.message)) {
         setToast("vote.closed");
-      } else setToast("vote.saveFailed");
+      } else setToast(commentOnly ? "comment.saveFailed" : "vote.saveFailed");
     } finally { setSaving(false); }
   };
 
   const submitVote = async () => {
     if (!selectedId) { setToast("vote.chooseFirst"); return; }
-    if (existingComment && !comment.trim()) {
+    if (existingComment && !submittedComment) {
       setConfirmCommentDelete(true);
       return;
     }
@@ -215,8 +223,14 @@ function PollVotingForm({ id }: { id: string }) {
           <span className="vote-cup-label" aria-live="polite">{selectedOption ? t("vote.picked", { letter: letter(selectedIndex) }) : t("vote.select", { letter: letter(activeIndex) })}</span>
         </div>
       </section>
-      <label className="field-label comment-input-label" htmlFor="vote-comment">{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></label>
-      <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+      <div className="vote-comment-heading">
+        <label className="field-label comment-input-label" htmlFor="vote-comment">{existingComment ? t("comment.mine") : <>{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></>}</label>
+        {existingComment && commentLocked && <button type="button" className="button-soft" aria-controls="vote-comment" disabled={saving} onClick={() => {
+          setEditingCommentId(existingComment.id);
+          commentInput.current?.focus();
+        }}>{t("common.edit")}</button>}
+      </div>
+      <textarea ref={commentInput} id="vote-comment" className="text-input textarea vote-comment-input" value={commentLocked ? existingComment?.text : comment} readOnly={!accountUser || commentLocked || saving} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
       <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
       <p className="vote-cup-note">{t("vote.editable")}</p>
