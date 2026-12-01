@@ -22,7 +22,13 @@ async function mockSharingBridge(page, value) {
         if (method === 'detectLink') return { hasLink: !!clipboard.value, revision: clipboard.revision };
         if (method === 'readLink') {
           clipboard.reads.push(options.revision);
-          return options.revision === clipboard.revision ? { value: clipboard.value } : { changed: true };
+          if (options.revision !== clipboard.revision) return { changed: true };
+          return new Promise(resolve => {
+            clipboard.respond = allowed => {
+              if (options.revision !== clipboard.revision) resolve({ changed: true });
+              else resolve(allowed ? { value: clipboard.value } : {});
+            };
+          });
         }
         if (method === 'share') clipboard.shares.push(options);
       },
@@ -30,34 +36,56 @@ async function mockSharingBridge(page, value) {
   }, value);
 }
 
-test('dismiss leaves the clipboard unread, and a new link opens only after consent', async ({ page }) => {
+test('the native paste response controls whether the app opens a link', async ({ page }) => {
   await mockSharingBridge(page, copiedUrl);
   await mockApp(page, { accountId: null });
   await page.goto('/');
-  const read = page.getByRole('button', { name: '读取并打开' });
-  await expect(read).toBeVisible();
-  await page.getByRole('button', { name: '暂不读取' }).click();
-  await page.evaluate(() => window.mockPollClipboard.foreground());
-  await expect(read).toHaveCount(0);
-  expect(await page.evaluate(() => window.mockPollClipboard.reads)).toEqual([]);
+  const reads = () => page.evaluate(() => window.mockPollClipboard.reads);
+  await expect.poll(reads).toEqual([1]);
+  await expect(page.getByRole('button', { name: '读取并打开' })).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+  await page.evaluate(() => {
+    window.mockPollClipboard.respond(false);
+    window.mockPollClipboard.foreground();
+  });
+  await expect(page).toHaveURL('/');
 
   await page.evaluate(url => {
     window.mockPollClipboard.value = url + '?returnTo=//untrusted.invalid#fragment';
     window.mockPollClipboard.revision++;
     window.mockPollClipboard.foreground();
   }, copiedUrl);
-  await read.click();
+  await expect.poll(reads).toEqual([1, 2]);
+  await expect(page).toHaveURL('/');
+  await page.evaluate(() => window.mockPollClipboard.respond(true));
   await expect(page).toHaveURL(url => url.pathname === pollPath && !url.hash && !url.search);
-  expect(await page.evaluate(() => window.mockPollClipboard.reads)).toEqual([2]);
+  expect(await reads()).toEqual([1, 2]);
 });
 
 test('outside URLs leave the current page open', async ({ page }) => {
   await mockSharingBridge(page, 'https://untrusted.invalid' + pollPath);
   await mockApp(page, { accountId: null });
   await page.goto('/');
-  await page.getByRole('button', { name: '读取并打开' }).click();
+  await expect.poll(() => page.evaluate(() => window.mockPollClipboard.reads)).toEqual([1]);
+  await page.evaluate(() => window.mockPollClipboard.respond(true));
   await expect(page.getByText('无法读取有效的 BothPls 投票链接。')).toBeVisible();
   await expect(page).toHaveURL('/');
+});
+
+test('a clipboard change during the permission prompt requires a fresh read', async ({ page }) => {
+  await mockSharingBridge(page, copiedUrl);
+  await mockApp(page, { accountId: null });
+  await page.goto('/');
+  const reads = () => page.evaluate(() => window.mockPollClipboard.reads);
+  await expect.poll(reads).toEqual([1]);
+  await page.evaluate(() => {
+    window.mockPollClipboard.revision++;
+    window.mockPollClipboard.respond(true);
+  });
+  await expect.poll(reads).toEqual([1, 2]);
+  await expect(page).toHaveURL('/');
+  await page.evaluate(() => window.mockPollClipboard.respond(true));
+  await expect(page).toHaveURL(url => url.pathname === pollPath);
 });
 
 test('iOS shares the public link and PNG through the system bridge', async ({ page }) => {
@@ -70,5 +98,6 @@ test('iOS shares the public link and PNG through the system bridge', async ({ pa
   await page.getByRole('button', { name: '分享票根' }).click();
   const shares = await page.evaluate(() => window.mockPollClipboard.shares);
   expect(shares).toEqual([{ url: copiedUrl }, { png: expect.stringMatching(/^iVBORw0KGgo/) }]);
+  expect(await page.evaluate(() => window.mockPollClipboard.reads)).toEqual([]);
   expect(await page.evaluate(() => window.shareClipboardWrites)).toEqual([]);
 });
