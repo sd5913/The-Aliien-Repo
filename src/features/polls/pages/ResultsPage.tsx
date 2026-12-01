@@ -4,7 +4,6 @@ import { useLocale } from "../../../i18n/LocaleProvider";
 import type { MessageKey } from "../../../i18n/catalog";
 import { useAccount } from "../../auth/components/AccountProvider";
 import { pollPath, pollReturnTo } from "../utils/navigation";
-import { isVoteDraft, readDraft, saveDraft } from "../utils/drafts";
 import { useSharePoll } from "../components/ShareProvider";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
@@ -30,7 +29,7 @@ export function ResultsPage() {
 function PollResults({ id }: { id: string }) {
   const { t, locale, votes, participants, percent } = useLocale();
   const location = useLocation();
-  const { polls, loading, error, syncError, editComment, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
+  const { polls, loading, error, syncError, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
   const navigate = useNavigate();
   const sourcePoll = polls.find((item) => item.id === id);
   const translation = usePollTranslation(sourcePoll);
@@ -48,7 +47,7 @@ function PollResults({ id }: { id: string }) {
   const [deletingComment, setDeletingComment] = useState<PollComment | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentFeedback, setCommentFeedback] = useState<MessageKey | "">(
-    location.state?.commentUpdated ? "comment.updated" : location.state?.published ? "results.published" : location.state?.saved ? "results.saved" : "",
+    location.state?.commentFeedback ?? (location.state?.published ? "results.published" : location.state?.saved ? "results.saved" : ""),
   );
   const shareResult = async () => {
     if (!poll || !isPollOwner(poll, accountUser?.id ?? "")) return;
@@ -65,11 +64,6 @@ function PollResults({ id }: { id: string }) {
     setCommentBusy(true);
     try {
       await deleteComment(id, deletingComment.id);
-      if (deletingComment.voter.id === voter.id) {
-        const draftKey = `bothpls:draft:vote:${voter.id}:${id}`;
-        const draft = readDraft(draftKey, isVoteDraft);
-        if (draft) saveDraft(draftKey, { ...draft, comment: "" });
-      }
       setDeletingComment(null);
       setCommentFeedback("comment.deleted");
     } catch {
@@ -116,8 +110,11 @@ function PollResults({ id }: { id: string }) {
   });
   const open = isPollOpen(poll);
   const owner = isPollOwner(poll, accountUser?.id ?? "");
+  const ownComments = voter.id ? poll.comments.filter((comment) => comment.voter.id === voter.id) : [];
+  const voted = poll.votes.some((vote) => vote.voter.id === voter.id);
+  const canEditVote = voted || ownComments.length > 0;
   const allCommentsVisible = !open || owner;
-  const visibleComments = allCommentsVisible ? poll.comments : poll.comments.filter((comment) => comment.voter.id === voter.id);
+  const visibleComments = allCommentsVisible ? poll.comments : ownComments;
   const validTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
 
   const highest = Math.max(0, ...counts.values());
@@ -170,22 +167,22 @@ function PollResults({ id }: { id: string }) {
               </h2>
             </div>
           </div>
-          <CommentList comments={visibleComments} options={poll.options} currentVoterId={voter.id || undefined} isPollOwner={owner}
-            onEdit={allCommentsVisible ? async (comment, text) => { await editComment(id, comment.id, text); setCommentFeedback("comment.updated"); } : undefined}
-            onDelete={setDeletingComment} />
+          <CommentList comments={visibleComments} options={poll.options} isPollOwner={owner}
+            onDelete={owner ? setDeletingComment : undefined} />
         </section>
       )}
       {!allCommentsVisible && <p className="empty-inline">{t("comment.afterClose")}</p>}
-      {!open ? (
-        <div className="locked-bottom">{t("results.locked")}</div>
-      ) : !owner && (
+      {!open && ownComments.length > 0 && !owner && <p className="empty-inline">{t("results.locked")}</p>}
+      {!owner && (open || ownComments.length > 0) && (
         <Link
           className="purple-button button-full result-vote-button"
           to={pollPath(poll.id, "vote", returnTo)}
+          state={{ editVote: canEditVote }}
         >
-          {poll.votes.some((vote) => vote.voter.id === voter.id) ? t("results.changeVote") : t("results.join")} <span>↗</span>
+          {t(canEditVote ? "results.changeVote" : "results.join")} <span>↗</span>
         </Link>
       )}
+      {!open && (owner || ownComments.length === 0) && <div className="locked-bottom">{t("results.locked")}</div>}
       {owner && <button className="result-share-icon" type="button" onClick={() => void shareResult()} aria-label={t("results.shareResult")} title={t("results.shareResult")}><AppIcon name="share" size={24} /></button>}
       </div>
       {deletingComment && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!commentBusy) setDeletingComment(null); }} actions={<>

@@ -429,6 +429,8 @@ h1, h2, h3 { color: var(--deep-purple); }
 .progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f9a8d4, #a78bfa, #93c5fd); transition: width .25s ease; }
 .vote-comment-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
 .vote-comment-heading button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font-size: var(--type-caption); font-weight: 700; cursor: pointer; }
+.vote-comment-actions { display: flex; gap: 6px; }
+.vote-comment-delete { color: #be123c; background: #fff1f2; }
 .comment-input-label { margin: 0; font-size: var(--type-body); }
 .vote-comment-input { min-height: 74px; margin-bottom: 12px; font-size: var(--type-body); }
 .vote-comment-draft-hint { color: var(--ink); font-size: var(--type-caption); }
