@@ -22,10 +22,14 @@ import { AppIcon } from "../../../components/ui/AppIcon";
 import { LoadingState } from "../../../components/ui/LoadingState";
 
 export function ResultsPage() {
-  const { t, locale, votes, participants, percent } = useLocale();
   const { id = "" } = useParams();
+  return <PollResults key={id} id={id} />;
+}
+
+function PollResults({ id }: { id: string }) {
+  const { t, votes, participants, percent } = useLocale();
   const location = useLocation();
-  const { polls, loading, error, syncError, editComment, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
+  const { polls, loading, error, syncError, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
   const navigate = useNavigate();
   const sourcePoll = polls.find((item) => item.id === id);
   const translation = usePollTranslation(sourcePoll);
@@ -42,7 +46,9 @@ export function ResultsPage() {
   const voter = getVoter();
   const [deletingComment, setDeletingComment] = useState<PollComment | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
-  const [commentFeedback, setCommentFeedback] = useState<MessageKey | "">(location.state?.published ? "results.published" : location.state?.saved ? "results.saved" : "");
+  const [commentFeedback, setCommentFeedback] = useState<MessageKey | "">(
+    location.state?.commentFeedback ?? (location.state?.published ? "results.published" : location.state?.saved ? "results.saved" : ""),
+  );
   const shareResult = async () => {
     if (!poll || !isPollOwner(poll, accountUser?.id ?? "")) return;
     const url = `${window.location.origin}/poll/${encodeURIComponent(poll.id)}/results`;
@@ -104,25 +110,23 @@ export function ResultsPage() {
   });
   const open = isPollOpen(poll);
   const owner = isPollOwner(poll, accountUser?.id ?? "");
-  const commentsVisible = !open || owner;
+  const ownComments = voter.id ? poll.comments.filter((comment) => comment.voter.id === voter.id) : [];
+  const voted = poll.votes.some((vote) => vote.voter.id === voter.id);
+  const canEditVote = voted || ownComments.length > 0;
+  const allCommentsVisible = !open || owner;
+  const visibleComments = allCommentsVisible ? poll.comments : ownComments;
   const validTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
 
-  const highest = Math.max(0, ...counts.values());
-  const leaders = poll.options.filter((option) => highest > 0 && counts.get(option.id) === highest);
-  const leaderText = new Intl.ListFormat(locale).format(leaders.map((option) => String.fromCharCode(65 + poll.options.indexOf(option))));
-
   return (
-    <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton}>
+    <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerBadge={<StatusPill poll={poll} />} headerAction={closeButton}>
       <div className="results-redesign">
       <div className="results-heading">
-        <StatusPill poll={poll} />
         <h1>{poll.title}</h1>
         {poll.description && <p>{poll.description}</p>}
         <PollTranslationControl translation={translation} />
-        <p>{participants(poll.votes.length)} · {t("results.proportions")}</p>
+        <p>{participants(poll.votes.length)}</p>
       </div>
       {syncError && <p className="field-hint" role="status">{t("results.syncFailed")}</p>}
-      {highest > 0 && <p className="result-leader-summary" role="status">{leaders.length > 1 ? t("results.tie", { leaders: leaderText }) : t(open ? "results.leading" : "results.winner", { leader: leaderText })}</p>}
       <LiquidResults pollId={poll.id} options={poll.options} counts={counts} />
       <section className="results-card" aria-label={t("results.breakdown")}>
         <div className="result-option-list">
@@ -146,33 +150,32 @@ export function ResultsPage() {
           </p>
         )}
       </section>
-      {!commentsVisible && <p className="empty-inline">{t("comment.afterClose")}</p>}
-      {commentsVisible && (
+      {(allCommentsVisible || visibleComments.length > 0) && (
         <section className="comments-section">
           <div className="section-title-row">
             <div>
-              <span className="eyebrow">{open && owner ? t("comment.ownerOnly") : t("comment.reasons")}</span>
+              {allCommentsVisible && <span className="eyebrow">{open ? t("comment.ownerOnly") : t("comment.reasons")}</span>}
               <h2>
-                {t("comment.heading")}{" "}
-                <span className="heading-count">{t("comment.count", { count: poll.comments.length })}</span>
+                {t(allCommentsVisible ? "comment.heading" : "comment.mine")}{" "}
+                {allCommentsVisible && <span className="heading-count">{t("comment.count", { count: visibleComments.length })}</span>}
               </h2>
             </div>
           </div>
-          <CommentList comments={poll.comments} options={poll.options} currentVoterId={voter.id} isPollOwner={owner}
-            onEdit={async (comment, text) => { await editComment(id, comment.id, text); setCommentFeedback("comment.updated"); }}
-            onDelete={setDeletingComment} />
+          <CommentList comments={visibleComments} options={poll.options} isPollOwner={owner}
+            onDelete={owner ? setDeletingComment : undefined} />
         </section>
       )}
-      {!open ? (
-        <div className="locked-bottom">{t("results.locked")}</div>
-      ) : !owner && (
+      {!open && ownComments.length > 0 && !owner && <p className="empty-inline">{t("results.locked")}</p>}
+      {!owner && (open || ownComments.length > 0) && (
         <Link
           className="purple-button button-full result-vote-button"
           to={pollPath(poll.id, "vote", returnTo)}
+          state={{ editVote: canEditVote }}
         >
-          {poll.votes.some((vote) => vote.voter.id === voter.id) ? t("results.changeVote") : t("results.join")} <span>↗</span>
+          {t(canEditVote ? "results.changeVote" : "results.join")} <span>↗</span>
         </Link>
       )}
+      {!open && (owner || ownComments.length === 0) && <div className="locked-bottom">{t("results.locked")}</div>}
       {owner && <button className="result-share-icon" type="button" onClick={() => void shareResult()} aria-label={t("results.shareResult")} title={t("results.shareResult")}><AppIcon name="share" size={24} /></button>}
       </div>
       {deletingComment && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!commentBusy) setDeletingComment(null); }} actions={<>

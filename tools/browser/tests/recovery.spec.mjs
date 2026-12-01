@@ -57,6 +57,8 @@ test('switching poll links closes the previous poll’s comment deletion dialog'
 
   await page.goto('/poll/' + pollId);
   const comment = page.locator('#vote-comment');
+  await expect(page.getByText('第一份投票的留言', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
   await expect(comment).toHaveValue('第一份投票的留言');
   await comment.fill('');
   await page.getByRole('button', { name: '提交修改' }).click();
@@ -77,7 +79,7 @@ test('switching poll links closes the previous poll’s comment deletion dialog'
   expect(state.calls.filter(({ name }) => ['submit_ballot', 'delete_comment'].includes(name))).toHaveLength(0);
 });
 
-test('visible results refresh and announce ties and leaders', async ({ page }) => {
+test('visible results refresh vote counts and percentages', async ({ page }) => {
   await page.clock.install();
   const state = await mockApp(page);
   await page.goto(`/poll/${pollId}/results`);
@@ -85,10 +87,13 @@ test('visible results refresh and announce ties and leaders', async ({ page }) =
   const vote = (id, option) => ({ id, poll_id: pollId, voter_id: id, ranking: [option], created_at: '2026-01-01T00:00:00Z' });
   state.votes = [vote('a', optionA), vote('b', optionB)];
   await page.clock.fastForward(10050);
-  await expect(page.getByText('A和B 并列领先')).toBeVisible();
+  const options = page.locator('.result-option-row');
+  await expect(options.nth(0)).toContainText('50%');
+  await expect(options.nth(1)).toContainText('50%');
   state.votes.push(vote('c', optionA));
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText('A 目前领先')).toBeVisible();
+  await expect(options.nth(0)).toContainText('67%');
+  await expect(options.nth(1)).toContainText('33%');
 });
 
 test('deadline changes the open result to a locked result without a reload', async ({ page }) => {
@@ -98,5 +103,6 @@ test('deadline changes the open result to a locked result without a reload', asy
   await page.goto(`/poll/${pollId}/results`);
   await expect(page.getByRole('heading', { name: '浏览器测试投票' })).toBeVisible();
   await page.clock.fastForward(2500);
+  await expect(page.locator('.topbar .status-pill')).toHaveText('已结束');
   await expect(page.getByText('投票已结束，不能提交或修改选择', { exact: false })).toBeVisible();
 });

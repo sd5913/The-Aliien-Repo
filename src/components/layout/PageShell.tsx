@@ -13,10 +13,11 @@ interface PageShellProps {
   backTo?: string;
   showHeaderTitle?: boolean;
   footer?: ReactNode;
+  headerBadge?: ReactNode;
   headerAction?: ReactNode;
 }
 
-export function PageShell({ children, title, showNavigation = true, backTo, showHeaderTitle = false, footer, headerAction }: PageShellProps) {
+export function PageShell({ children, title, showNavigation = true, backTo, showHeaderTitle = false, footer, headerBadge, headerAction }: PageShellProps) {
   const { t } = useLocale();
   return (
     <div className={`app-shell${showNavigation ? " has-bottom-nav" : ""}`}>
@@ -31,6 +32,7 @@ export function PageShell({ children, title, showNavigation = true, backTo, show
             {title && !backTo && <span className="topbar-title">{title}</span>}
           </>
         )}
+        {headerBadge}
         <span className="topbar-spacer" />
         {headerAction}
       </header>

@@ -10,6 +10,7 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   const comment = page.locator('#vote-comment');
   const choice = page.getByRole('button', { name: '选择当前选项 A', exact: false });
   const updateVote = page.getByRole('button', { name: '提交修改' });
+  const edit = page.getByRole('button', { name: '编辑', exact: true });
   const deleteDialog = page.getByRole('dialog', { name: '确定删除这则留言？' });
 
   await page.goto(votingLink);
@@ -22,25 +23,40 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await expect(page).toHaveURL(isResultsPage);
   expect(state.votes).toHaveLength(1);
   expect(state.comments).toHaveLength(1);
-  const savedComment = state.comments[0];
+  const savedComment = { ...state.comments[0] };
+  const savedVote = state.votes[0];
+  await expect(page.getByRole('heading', { name: '我的留言' })).toBeVisible();
+  await expect(page.getByText('试用留言', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('试用留言', { exact: true })).toBeVisible();
 
-  await page.goto(votingLink);
+  await page.getByRole('link', { name: '修改我的投票' }).click();
   await page.reload();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('试用留言', { exact: true })).toBeVisible();
+  await expect(comment).toHaveCount(0);
+  await expect(page.getByText(draftHint, { exact: true })).toHaveCount(0);
+  await edit.click();
+  await expect(comment).toBeFocused();
   await expect(comment).toHaveValue('试用留言');
   await comment.fill('修改后的试用留言');
   await updateVote.click();
   await expect(page).toHaveURL(isResultsPage);
+  await expect(page.getByText('留言已更新，投票选择维持不变')).toBeVisible();
   expect(state.comments).toEqual([{ ...savedComment, body: '修改后的试用留言' }]);
+  expect(state.votes).toEqual([savedVote]);
+  expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(1);
 
   await page.goto(votingLink);
+  await expect(page.getByText('修改后的试用留言', { exact: true })).toBeVisible();
+  await edit.click();
   await expect(comment).toHaveValue('修改后的试用留言');
   await comment.fill('');
   await updateVote.click();
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: '取消' }).click();
   await expect(deleteDialog).toHaveCount(0);
-  expect(state.calls.filter(({ name }) => name === 'submit_ballot')).toHaveLength(2);
+  expect(state.calls.filter(({ name }) => name === 'submit_ballot')).toHaveLength(1);
   expect(state.comments).toHaveLength(1);
 
   await updateVote.click();
@@ -54,3 +70,97 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
   await expect(comment).toHaveValue('');
 });
+
+test('a comment edit is rejected if the poll closes before the browser refreshes', async ({ page }) => {
+  const voter = '10000000-0000-4000-8000-000000000099';
+  const state = await mockApp(page, { accountId: voter });
+  const vote = { id: 'vote-1', poll_id: pollId, voter_id: voter, ranking: [optionA], created_at: state.polls[0].created_at };
+  state.votes = [vote];
+  state.comments = [
+    { id: 'mine', poll_id: pollId, voter_id: voter, nickname: '测试账号', body: '已提交的留言', option_id: optionA, created_at: vote.created_at },
+  ];
+
+  await page.goto('/poll/' + pollId + '/results');
+  await page.getByRole('link', { name: '修改我的投票' }).click();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.locator('#vote-comment').fill('未保存的修改');
+  state.polls[0].status = 'closed';
+  await page.getByRole('button', { name: '提交修改' }).click();
+
+  await expect(page.getByText('投票已结束，留言不能编辑。')).toBeVisible();
+  expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(1);
+  expect(state.comments[0].body).toBe('已提交的留言');
+  expect(state.votes).toEqual([vote]);
+});
+
+for (const closed of [false, true]) {
+  test(`${closed ? 'closed' : 'open'} public results are read-only for voters and deletion requires confirmation on the edit page`, async ({ page }) => {
+    const voter = '10000000-0000-4000-8000-000000000099';
+    const state = await mockApp(page, { accountId: voter, closed });
+    const vote = { id: 'vote-1', poll_id: pollId, voter_id: voter, ranking: [optionA], created_at: state.polls[0].created_at };
+    state.votes = [vote];
+    state.comments = [
+      { id: 'mine', poll_id: pollId, voter_id: voter, nickname: '测试账号', body: '我的已提交理由', option_id: optionA, created_at: vote.created_at },
+      { id: 'other', poll_id: pollId, voter_id: 'other', nickname: '另一位朋友', body: '另一位朋友的理由', option_id: optionA, created_at: vote.created_at },
+    ];
+
+    const results = '/poll/' + pollId + '/results';
+    const manageVote = page.getByRole('link', { name: '修改我的投票' });
+    await page.goto(closed ? '/poll/' + pollId : results);
+    await expect(page).toHaveURL((url) => url.pathname === results);
+    await expect(page.locator('.topbar .page-header-title + .status-pill')).toHaveText(closed ? '已结束' : '进行中');
+    await expect(page.locator('.results-heading .status-pill')).toHaveCount(0);
+    await expect(page.getByText(/目前领先|得票最多|并列领先/)).toHaveCount(0);
+    await expect(page.getByText('1 位朋友参与', { exact: true })).toBeVisible();
+    await expect(page.getByText('结果按得票比例显示', { exact: false })).toHaveCount(0);
+    await expect(page.getByText(/投票结束后.*公开/)).toHaveCount(0);
+    await expect(page.getByText('我的已提交理由', { exact: true })).toBeVisible();
+    await expect(page.getByText('另一位朋友的理由', { exact: true })).toHaveCount(closed ? 1 : 0);
+    await expect(page.locator('.comment-row button')).toHaveCount(0);
+    await manageVote.click();
+    const comment = page.locator('#vote-comment');
+    await expect(page.getByText('我的已提交理由', { exact: true })).toBeVisible();
+    await expect(comment).toHaveCount(0);
+    const edit = page.getByRole('button', { name: '编辑', exact: true });
+    const remove = page.getByRole('button', { name: '删除留言', exact: true });
+    const dialog = page.getByRole('dialog', { name: '确定删除这则留言？' });
+
+    if (closed) {
+      await page.reload();
+      await expect(page.locator('.vote-cup-confirm')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: '提交修改' })).toHaveCount(0);
+      await expect(edit).toHaveCount(0);
+      await expect(comment).toHaveCount(0);
+      await expect(page.getByText('投票已结束，留言不能编辑。', { exact: true })).toBeVisible();
+    }
+
+    await remove.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '取消' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(remove).toBeVisible();
+    expect(state.calls.filter(({ name }) => name === 'delete_comment')).toHaveLength(0);
+
+    if (!closed) {
+      await edit.click();
+      await comment.fill('未提交的留言草稿');
+    }
+    await remove.click();
+    await dialog.getByRole('button', { name: '删除留言' }).click();
+    await expect(page.getByText('留言已删除，投票选择维持不变')).toBeVisible();
+    await expect(page.getByText('我的已提交理由', { exact: true })).toHaveCount(0);
+    expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(0);
+    expect(state.calls.filter(({ name }) => name === 'delete_comment')).toMatchObject([{ body: { p_comment_id: 'mine', p_voter_id: voter } }]);
+    expect(state.calls.filter(({ name }) => name === 'submit_ballot')).toHaveLength(0);
+    expect(state.votes).toEqual([vote]);
+
+    await page.reload();
+    await expect(page.locator('.comment-row')).toHaveCount(closed ? 1 : 0);
+    if (closed) {
+      await expect(manageVote).toHaveCount(0);
+    } else {
+      await manageVote.click();
+      await expect(comment).toHaveValue('');
+    }
+  });
+}

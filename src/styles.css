@@ -431,7 +431,12 @@ h1, h2, h3 { color: var(--deep-purple); }
 .vote-progress-top strong { color: #7c3aed; }
 .progress-track { height: 9px; border-radius: 999px; overflow: hidden; background: #ede5f6; }
 .progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f9a8d4, #a78bfa, #93c5fd); transition: width .25s ease; }
-.comment-input-label { margin: 18px 0 8px; font-size: var(--type-body); }
+.vote-comment-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.vote-comment-heading button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font-size: var(--type-caption); font-weight: 700; cursor: pointer; }
+.vote-comment-actions { display: flex; gap: 6px; }
+.vote-comment-delete { color: #be123c; background: #fff1f2; }
+.comment-input-label { margin: 0; font-size: var(--type-body); }
+.vote-comment-text { margin: 0 0 12px; color: var(--deep-purple); font-size: var(--type-body); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .vote-comment-input { min-height: 74px; margin-bottom: 12px; --text-input-font-size: var(--type-body); }
 .vote-comment-draft-hint { color: var(--ink); font-size: var(--type-caption); }
 .submit-vote { margin: 12px 0 17px; }
@@ -804,7 +809,6 @@ h1, h2, h3 { color: var(--deep-purple); }
 .source-sheet-group button { min-height: 52px; border: 0; background: #fff; color: #2b2138; font-size: 16px; font-weight: 600; cursor: pointer; }
 .source-sheet-group button + button { border-top: 1px solid #eee5f5; }
 
-.result-leader-summary { margin: -6px 0 14px; text-align: center; color: #8256b0; font-size: 12px; font-weight: 700; }
 
 /* Settings page v2: grouped glass cards with icon rows (see settings preferences page).
    Type scale follows docs/DesignSystem.md — H4 / Body L / Label / Caption tokens only. */

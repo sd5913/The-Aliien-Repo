@@ -29,7 +29,7 @@ function PollVotingForm({ id }: { id: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = pollReturnTo(location);
-  const { polls, loading, error, updatePoll } = usePolls({ pollId: id });
+  const { polls, loading, error, updatePoll, editComment, deleteComment } = usePolls({ pollId: id });
   const sourcePoll = polls.find((item) => item.id === id);
   const translation = usePollTranslation(sourcePoll);
   const poll = translation.poll;
@@ -51,7 +51,8 @@ function PollVotingForm({ id }: { id: string }) {
   const [pourSequence, setPourSequence] = useState(0);
   const pourAudio = useRef<HTMLAudioElement>(null);
   const [comment, setComment] = useState("");
-  const [confirmCommentDelete, setConfirmCommentDelete] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [commentDeleteMode, setCommentDeleteMode] = useState<"comment" | "ballot" | null>(null);
   const [toast, setToast] = useState<MessageKey | "">("");
   const authRedirecting = useRef(false);
   const open = poll ? isPollOpen(poll) : false;
@@ -91,7 +92,7 @@ function PollVotingForm({ id }: { id: string }) {
   if (error) return <PageShell backTo={returnTo} showNavigation={false}><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;
   if (!poll) return <PageShell backTo={returnTo} showNavigation={false}><div className="empty-state"><h2>{t("poll.missing")}</h2><p>{t("poll.missingDetails")}</p><Link className="purple-button" to="/">{t("common.home")}</Link></div></PageShell>;
 
-  if (!open) return <Navigate replace to={pollPath(poll.id, "results", returnTo)} />;
+  if (!open && !(location.state?.editVote && (existingComment || saving))) return <Navigate replace to={pollPath(poll.id, "results", returnTo)} />;
   if (isPollOwner(poll, accountUser?.id ?? "")) return <Navigate replace to={pollPath(poll.id, "results", returnTo)} />;
 
   const activeIndex = Math.max(0, poll.options.findIndex((option) => option.id === activeId));
@@ -99,6 +100,9 @@ function PollVotingForm({ id }: { id: string }) {
   const letter = (index: number) => String.fromCharCode(65 + index);
   const selectedIndex = poll.options.findIndex((option) => option.id === selectedId);
   const selectedOption = selectedIndex >= 0 ? poll.options[selectedIndex] : undefined;
+  const commentLocked = !open || Boolean(existingComment && existingComment.id !== editingCommentId);
+  const submittedComment = (commentLocked ? existingComment?.text ?? "" : comment).trim();
+  const resultsPath = pollPath(poll.id, "results", returnTo);
   const selectionColor = optionColor(selectedOption ?? activeOption, selectedOption ? selectedIndex : activeIndex);
   const redirectGuestToLogin = () => {
     if (accountUser || authRedirecting.current) return;
@@ -113,59 +117,83 @@ function PollVotingForm({ id }: { id: string }) {
   const saveVote = async () => {
     if (saving) return;
     if (!accountUser) { redirectGuestToLogin(); return; }
-    if (!isPollOpen(poll)) { navigate(pollPath(poll.id, "results", returnTo), { replace: true }); return; }
+    if (!isPollOpen(poll)) { setToast("vote.closed"); return; }
     if (!selectedId) { setToast("vote.chooseFirst"); return; }
-    const now = new Date().toISOString();
-    const voteId = existingVote?.id ?? crypto.randomUUID();
+    const updatedComment = existingComment && submittedComment && submittedComment !== existingComment.text ? existingComment : null;
+    const commentOnly = updatedComment && existingVote?.selectedOptionId === selectedId;
     try {
       setSaving(true);
-      await updatePoll(poll.id, (current) => {
+      if (commentOnly) {
+        await editComment(poll.id, updatedComment.id, submittedComment);
+      } else await updatePoll(poll.id, (current) => {
+        const now = new Date().toISOString();
+        const voteId = existingVote?.id ?? crypto.randomUUID();
         const vote = { id: voteId, voter, selectedOptionId: selectedId, ranking: [selectedId], submittedAt: now };
         // Replace this voter's comment instead of filtering by a vote id that
         // the database regenerates; keeps exactly one comment per voter.
         // 按投票者身份替换评论，保证一人一条，重复提交不会留下旧评论。
         const comments = current.comments.filter((item) => item.voter.id !== voter.id);
-        if (comment.trim()) comments.push({ id: crypto.randomUUID(), voter, text: comment.trim(), createdAt: now, optionId: selectedId });
+        if (submittedComment) comments.push({ id: crypto.randomUUID(), voter, text: submittedComment, createdAt: now, optionId: selectedId });
         return { ...current, votes: [...current.votes.filter((item) => item.voter.id !== voter.id), vote], comments };
       });
       clearDraft(draftKey);
-      navigate(pollPath(poll.id, "results", returnTo));
+      navigate(resultsPath, commentOnly ? { state: { commentFeedback: "comment.updated" } } : undefined);
     } catch (error) {
       console.error("Could not save vote.", error);
-      if (error instanceof Error && /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(error.message)) {
-        setToast("vote.closed");
-      } else setToast("vote.saveFailed");
+      if (error && typeof error === "object" && "message" in error && /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(String(error.message))) {
+        setToast(commentOnly ? "comment.editClosed" : "vote.closed");
+      } else setToast(commentOnly ? "comment.saveFailed" : "vote.saveFailed");
     } finally { setSaving(false); }
   };
 
   const submitVote = async () => {
     if (!selectedId) { setToast("vote.chooseFirst"); return; }
-    if (existingComment && !comment.trim()) {
-      setConfirmCommentDelete(true);
+    if (existingComment && !submittedComment) {
+      setCommentDeleteMode("ballot");
       return;
     }
     await saveVote();
   };
 
+  const confirmCommentDelete = async () => {
+    if (!existingComment || !accountUser || saving) return;
+    if (commentDeleteMode === "ballot") {
+      setCommentDeleteMode(null);
+      await saveVote();
+      return;
+    }
+    try {
+      setSaving(true);
+      await deleteComment(poll.id, existingComment.id);
+      const draft = readDraft(draftKey, isVoteDraft);
+      if (draft) saveDraft(draftKey, { ...draft, comment: "" });
+      setCommentDeleteMode(null);
+      navigate(resultsPath, { state: { commentFeedback: "comment.deleted" } });
+    } catch {
+      setToast("comment.deleteFailed");
+      setSaving(false);
+    }
+  };
+
   return (
     <PageShell
       showNavigation={false}
-      backTo={returnTo}
+      backTo={location.state?.editVote ? resultsPath : returnTo}
       title={t("vote.help")}
-      footer={
+      footer={open && (
         <footer className="vote-submit-footer">
           <button type="button" className="purple-button button-full vote-cup-submit" disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
             if (!accountUser) redirectGuestToLogin();
             else void submitVote();
           }}>{t(saving ? "vote.submitting" : existingVote ? "vote.update" : "vote.submit")}</button>
         </footer>
-      }
+      )}
     >
       <div className="voting-title"><div className="voting-meta"><StatusPill poll={poll} /><span>{participants(poll.votes.length)}</span></div><h1>{poll.title}</h1>{poll.description && <p>{poll.description}</p>}</div>
       <PollTranslationControl translation={translation} />
       {!open && <div className="notice-banner">{t("vote.closed")}</div>}
       {draftNotice && <p className="field-hint" role="status">{t(draftNotice)}</p>}
-      <OptionCarousel options={poll.options} activeId={activeId} onBrowse={(nextId) => {
+      {open && <><OptionCarousel options={poll.options} activeId={activeId} onBrowse={(nextId) => {
         setActiveId(nextId);
         if (nextId !== activeOption?.id) {
           pourAudio.current?.pause();
@@ -214,13 +242,35 @@ function PollVotingForm({ id }: { id: string }) {
           </svg>
           <span className="vote-cup-label" aria-live="polite">{selectedOption ? t("vote.picked", { letter: letter(selectedIndex) }) : t("vote.select", { letter: letter(activeIndex) })}</span>
         </div>
-      </section>
-      <label className="field-label comment-input-label" htmlFor="vote-comment">{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></label>
-      <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
-      <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
+      </section></>}
+      <div className="vote-comment-heading">
+        {commentLocked ? (
+          <h2 className="field-label comment-input-label">{t("comment.mine")}</h2>
+        ) : (
+          <label className="field-label comment-input-label" htmlFor="vote-comment">
+            {existingComment ? t("comment.mine") : <>{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></>}
+          </label>
+        )}
+        {existingComment && <div className="vote-comment-actions">
+          {open && commentLocked && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
+          <button type="button" className="vote-comment-delete" disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("comment.delete")}</button>
+        </div>}
+      </div>
+      {commentLocked ? (
+        <p className="vote-comment-text">{existingComment?.text}</p>
+      ) : (
+        <>
+          <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser || saving} autoFocus={Boolean(existingComment)} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+          <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
+        </>
+      )}
+      {!open && <p className="field-hint vote-comment-draft-hint">{t("comment.editClosed")}</p>}
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
-      <p className="vote-cup-note">{t("vote.editable")}</p>
-      {confirmCommentDelete && <Modal title={t("comment.deleteQuestion")} onClose={() => setConfirmCommentDelete(false)} actions={<><button className="button-soft" onClick={() => setConfirmCommentDelete(false)}>{t("common.cancel")}</button><button className="danger-button" onClick={() => { setConfirmCommentDelete(false); void saveVote(); }}>{t("vote.deleteAndSubmit")}</button></>}><p>{t("vote.deleteDetails")}</p></Modal>}
+      {open && <p className="vote-cup-note">{t("vote.editable")}</p>}
+      {commentDeleteMode && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!saving) setCommentDeleteMode(null); }} actions={<>
+        <button type="button" className="button-soft" disabled={saving} onClick={() => setCommentDeleteMode(null)}>{t("common.cancel")}</button>
+        <button type="button" className="danger-button" disabled={saving} onClick={() => void confirmCommentDelete()}>{t(saving ? "comment.deleting" : commentDeleteMode === "ballot" ? "vote.deleteAndSubmit" : "comment.delete")}</button>
+      </>}><p>{t(commentDeleteMode === "ballot" ? "vote.deleteDetails" : "comment.deleteDetails")}</p></Modal>}
       {toast && <Toast message={t(toast)} onClose={() => setToast("")} />}
     </PageShell>
   );
