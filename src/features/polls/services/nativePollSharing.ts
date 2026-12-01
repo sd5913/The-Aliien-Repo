@@ -2,8 +2,10 @@ import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 export const nativePollSharing = registerPlugin<{
   detectLink(): Promise<{ hasLink: boolean; revision: number }>;
-  readLink(options: { revision: number }): Promise<{ value?: string; changed?: boolean }>;
+  readLink(options: { revision: number; message: string; openLabel: string; cancelLabel: string }):
+    Promise<{ value?: string; changed?: boolean }>;
   share(item: { url: string } | { png: string }): Promise<void>;
+  saveTicket(item: { png: string }): Promise<{ status: "saved" | "denied" }>;
   addListener(event: "foreground", listener: () => void): Promise<PluginListenerHandle>;
 }>("PollSharing");
 

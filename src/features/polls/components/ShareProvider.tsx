@@ -17,6 +17,7 @@ import { isIosApp } from "../../../lib/platform";
 import { nativePollSharing } from "../services/nativePollSharing";
 
 const ShareContext = createContext<(poll: Poll) => void>(() => {});
+const pngDataUrlPrefix = "data:image/png;base64,";
 export const useSharePoll = () => useContext(ShareContext);
 
 function ShareDialog({
@@ -40,16 +41,28 @@ function ShareDialog({
   const ready = preview?.poll === poll && preview.locale === locale;
   const image = ready ? preview.image : undefined;
   const [toast, setToast] = useState<MessageKey | "">("");
-  const [sharing, setSharing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const toastMessage = toast || feedback;
   const shareOnIos = async (item: { url: string } | { png: string }) => {
-    setSharing(true);
+    setBusy(true);
     try {
       await nativePollSharing.share(item);
     } catch {
       setToast("share.nativeFailed");
     } finally {
-      setSharing(false);
+      setBusy(false);
+    }
+  };
+  const saveOnIos = async (image: string) => {
+    setBusy(true);
+    setToast("");
+    try {
+      const result = await nativePollSharing.saveTicket({ png: image.slice(pngDataUrlPrefix.length) });
+      setToast(result.status === "saved" ? "share.photoSaved" : "share.photoDenied");
+    } catch {
+      setToast("share.photoSaveFailed");
+    } finally {
+      setBusy(false);
     }
   };
   useEffect(() => {
@@ -98,7 +111,11 @@ function ShareDialog({
             ×
           </button>
         </div>
-        <div className="share-ticket-preview" aria-busy={!ready}>
+        <div
+          className={`share-ticket-preview${isIosApp ? " share-ticket-preview-ios" : ""}`}
+          aria-busy={!ready}
+          onContextMenu={isIosApp ? (event) => event.preventDefault() : undefined}
+        >
           {image ? (
             <img
               src={image}
@@ -114,12 +131,15 @@ function ShareDialog({
           )}
         </div>
         {isIosApp ? <div className="share-dialog-actions share-dialog-actions-ios">
-          <button type="button" disabled={sharing} onClick={() => void shareOnIos({ url: pollUrl(poll.id) })}>
+          <button type="button" disabled={busy} onClick={() => void shareOnIos({ url: pollUrl(poll.id) })}>
             {t("share.nativeLink")}
           </button>
-          <button type="button" disabled={!image || sharing} onClick={() => {
-            if (image) void shareOnIos({ png: image.slice("data:image/png;base64,".length) });
+          <button type="button" disabled={!image || busy} onClick={() => {
+            if (image) void shareOnIos({ png: image.slice(pngDataUrlPrefix.length) });
           }}>{t("share.nativeTicket")}</button>
+          <button type="button" disabled={!image || busy} onClick={() => {
+            if (image) void saveOnIos(image);
+          }}>{t("share.saveToPhotos")}</button>
         </div> : <div className="share-dialog-actions">
           <a
             className={`button-soft${image ? "" : " is-disabled"}`}
@@ -138,7 +158,7 @@ function ShareDialog({
             {t("share.download")}
           </a>
         </div>}
-        <p className="share-dialog-note">{t("share.note")}</p>
+        <p className="share-dialog-note">{t(isIosApp ? "share.photoPermissionNote" : "share.note")}</p>
         {toastMessage && (
           <Toast
             message={t(toastMessage)}
