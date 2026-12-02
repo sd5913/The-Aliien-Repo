@@ -287,7 +287,7 @@ function PollVotingForm({ id }: { id: string }) {
             <article className={`vote-comment-card${commentLocked ? "" : " is-editing"}`} aria-labelledby="vote-own-comment-heading">
               {commentLocked ? (
                 <>
-                  <CommentAvatar avatar={participant?.avatar ?? existingComment.voter.avatar} nickname={commentAuthor} />
+                  <CommentAvatar avatar={existingComment.voter.avatar || participant?.avatar} nickname={commentAuthor} />
                   <strong className="vote-comment-author">{commentAuthor}</strong>
                   {publishedDate && <time dateTime={existingComment.createdAt}>{publishedDate}</time>}
                   <p className="vote-comment-text">{existingComment.text}</p>

@@ -7,7 +7,7 @@ await db.exec(`
 create role anon; create role authenticated;
 create schema auth; create schema storage; create schema extensions;
 grant usage on schema auth,storage,public to anon,authenticated;
-create table auth.users(id uuid primary key,aud text,role text,email text,is_anonymous boolean default false);
+create table auth.users(id uuid primary key,aud text,role text,email text,is_anonymous boolean default false,raw_user_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claims',true)::jsonb->>'sub','')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select current_setting('request.jwt.claims',true)::jsonb $$;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
@@ -35,6 +35,19 @@ const closedCommentMigration=fs.readdirSync('supabase/migrations').find(f=>f.end
 await db.exec(fs.readFileSync('supabase/migrations/'+closedCommentMigration,'utf8'));
 const participatedOnlyMigration=fs.readdirSync('supabase/migrations').find(f=>f.endsWith('_recent_participated_polls_only.sql'));
 await db.exec(fs.readFileSync('supabase/migrations/'+participatedOnlyMigration,'utf8'));
+const avatarMigration=fs.readFileSync('supabase/migrations/20261202152505_sync_comment_author_avatars.sql','utf8');
+await db.exec(`begin;
+insert into auth.users(id,raw_user_meta_data) values('71000000-0000-4000-8000-000000000001','{"avatar":"https://example.invalid/current.png"}');
+insert into public.polls(id,title,status) values('91000000-0000-4000-8000-000000000001','Comment backfill test','closed');
+insert into public.poll_comments(poll_id,voter_id,nickname,avatar,body) values('91000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000001','Account author','🐱','Stored before upgrade');
+${avatarMigration}
+do $$ begin
+  assert (select avatar from public.poll_comments where poll_id='91000000-0000-4000-8000-000000000001')='https://example.invalid/current.png', 'Migration backfills an existing account comment';
+  assert (select avatar from public.poll_comments where poll_id='90000000-0000-4000-8000-000000000001')='🐱', 'Migration preserves historical guest comments';
+end $$;
+rollback;`);
+await db.exec(avatarMigration);
+console.log('Passed: existing account avatar backfill and historical guest preservation.');
 await db.exec(`do $$ begin
   assert (select count(*) from public.votes where poll_id='90000000-0000-4000-8000-000000000001')=1;
   assert (select count(*) from public.poll_comments where poll_id='90000000-0000-4000-8000-000000000001')=1;
@@ -42,7 +55,7 @@ await db.exec(`do $$ begin
   assert not has_function_privilege('anon','private.delete_comment(uuid,uuid,text)','execute');
 end $$;`);
 
-for (const file of ['account_only.sql', 'permissions.sql', 'comments.sql', 'recent_polls.sql', 'recent_pagination.sql']) {
+for (const file of ['account_only.sql', 'permissions.sql', 'comments.sql', 'comment_avatar_sync.sql', 'recent_polls.sql', 'recent_pagination.sql']) {
   try { await db.exec(fs.readFileSync('supabase/tests/'+file,'utf8')); }
   catch(e) { console.error(file, e.message, e.where, e.detail); process.exit(1); }
   console.log('Passed: '+file);
