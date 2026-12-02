@@ -431,18 +431,29 @@ h1, h2, h3 { color: var(--deep-purple); }
 .vote-progress-top strong { color: #7c3aed; }
 .progress-track { height: 9px; border-radius: 999px; overflow: hidden; background: #ede5f6; }
 .progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f9a8d4, #a78bfa, #93c5fd); transition: width .25s ease; }
-.vote-comment-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
-.vote-comment-heading button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font-size: var(--type-caption); font-weight: 700; cursor: pointer; }
-.vote-comment-actions { display: flex; gap: 6px; }
+.vote-comment-section { margin-top: 18px; }
+.vote-comment-card { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; padding: 12px 14px; border: 1px solid #fff; border-radius: 20px; background: #ffffffa6; }
+.vote-comment-card .comment-avatar { grid-column: 1; grid-row: 1 / span 2; width: 34px; height: 34px; font-size: 16px; }
+.vote-comment-author { grid-column: 2; grid-row: 1; color: #7c3aed; font-size: var(--type-body); overflow-wrap: anywhere; }
+.vote-comment-card time { grid-column: 3; grid-row: 1; justify-self: end; color: #80649a; font-size: var(--type-caption); white-space: nowrap; }
+.vote-comment-actions { grid-column: 3; grid-row: 2; justify-self: end; display: flex; gap: 8px; }
+.vote-comment-actions button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; font-size: var(--type-caption); font-weight: 700; cursor: pointer; }
 .vote-comment-delete { color: #be123c; background: #fff1f2; }
-.comment-input-label { margin: 0; font-size: var(--type-body); }
-.vote-comment-text { margin: 0 0 12px; color: var(--deep-purple); font-size: var(--type-body); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-input-label { margin: 0 0 8px; font-size: var(--type-body); }
+.vote-comment-text { grid-column: 2; grid-row: 2; align-self: center; margin: 0; color: var(--deep-purple); font-size: var(--type-body); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vote-comment-card.is-editing { display: block; padding: 16px; }
+.vote-comment-card.is-editing h3 { margin: 0 0 12px; color: var(--deep-purple); font-size: var(--type-card); }
+.vote-comment-card.is-editing .vote-comment-input { display: block; min-height: 88px; margin: 0; }
+.vote-comment-card.is-editing .vote-comment-input:focus { box-shadow: 0 0 0 2px #a78bfa55; }
+.vote-comment-card.is-editing .vote-comment-actions { justify-self: stretch; justify-content: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e9dff4; }
 .vote-comment-input { min-height: 74px; margin-bottom: 12px; --text-input-font-size: var(--type-body); }
 .vote-comment-draft-hint { color: var(--ink); font-size: var(--type-caption); }
 .submit-vote { margin: 12px 0 17px; }
 .vote-cup-card { margin: 16px 0 0; padding: 12px 16px 16px; border: 1px solid #fff; border-radius: 25px; background: #ffffff25; box-shadow: 0 5px 18px #7c3aed0c; text-align: center; }
 .vote-cup-handle { width: 30%; height: 9px; margin: 0 auto 3px; border-radius: 999px; background: #cdb5e6a6; }
-.vote-cup-confirm { width: 100%; min-height: 46px; margin: 0 0 16px; padding: 10px 18px; border: 1px solid #ffffffb3; border-radius: 999px; background: linear-gradient(100deg, #7c3aed, #a855f7); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: var(--soft-shadow); }
+.vote-cup-selection-status { margin: 2px 0 14px; color: var(--deep-purple); font-size: var(--type-body); font-weight: 700; }
+.vote-cup-confirm { width: 100%; height: 40px; margin: 0 0 16px; padding: 0 20px; border: 1px solid transparent; border-radius: 999px; background: #ffffffb3; color: #6d28d9; font-size: var(--type-body); font-weight: 700; cursor: pointer; }
+.vote-cup-confirm[aria-pressed="true"] { border-color: #7c3aed; color: #7c3aed; }
 .vote-cup-confirm:disabled { opacity: .48; cursor: not-allowed; }
 .vote-cup-confirm:active:not(:disabled) { transform: scale(.98); }
 .vote-cup-choice { display: block; position: relative; width: min(100%, 245px); margin: 0 auto; padding: 0; border: 0; border-radius: 24px; background: transparent; }

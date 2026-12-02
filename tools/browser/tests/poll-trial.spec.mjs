@@ -3,7 +3,7 @@ import { mockApp, optionA, pollId } from './fixtures.mjs';
 
 test('a voter can submit, reopen, edit, and clear a comment on a disposable poll', async ({ page }) => {
   const voter = '10000000-0000-4000-8000-000000000099';
-  const state = await mockApp(page, { accountId: voter });
+  const state = await mockApp(page, { accountId: voter, nickname: 'jelly', avatar: '🌷' });
   state.polls[0].is_public = false;
   const votingLink = '/poll/' + pollId;
   const isResultsPage = (url) => url.pathname === votingLink + '/results';
@@ -15,9 +15,24 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
 
   await page.goto(votingLink);
   const draftHint = '未提交的留言草稿仅保存在此浏览器。';
+  const editHint = '提交后仍可修改，直至投票结束。';
   await expect(page.getByText(draftHint, { exact: true })).toBeVisible();
+  await expect(page.getByText(editHint, { exact: true })).toBeVisible();
   await expect(comment).toHaveAccessibleDescription(draftHint);
+  await expect(page.getByText('未选中', { exact: true })).toBeVisible();
+  await expect(choice).toHaveText('选择 A');
+  await expect(choice).toHaveAttribute('aria-pressed', 'false');
+  await expect(choice).toHaveCSS('height', '40px');
+  await expect(choice).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(choice).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  const unselectedWidth = await choice.evaluate(button => button.offsetWidth);
+  const buttonBackground = await choice.evaluate(button => getComputedStyle(button).backgroundColor);
   await choice.click();
+  await expect(page.getByText('未选中', { exact: true })).toHaveCount(0);
+  await expect(choice).toHaveCSS('height', '40px');
+  await expect(choice).toHaveCSS('background-color', buttonBackground);
+  await expect(choice).toHaveCSS('border-top-color', 'rgb(124, 58, 237)');
+  expect(await choice.evaluate(button => button.offsetWidth)).toBe(unselectedWidth);
   await comment.fill('试用留言');
   await page.getByRole('button', { name: '提交我的选择' }).click();
   await expect(page).toHaveURL(isResultsPage);
@@ -33,21 +48,54 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await page.getByRole('link', { name: '修改我的投票' }).click();
   await page.reload();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice).toHaveText('已选择 A');
+  await expect(updateVote).toHaveCSS('background-image', /linear-gradient/);
+  await expect(page.getByText('你已投票，可在截止前回来修改。', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(editHint, { exact: true })).toHaveCount(0);
+  const card = page.getByRole('article', { name: '我的留言' });
+  await expect(card.getByText('jelly', { exact: true })).toBeVisible();
+  await expect(card.locator('.comment-avatar')).toHaveText('🌷');
+  await expect(card.locator('time')).toHaveAttribute('datetime', savedComment.created_at);
+  await expect(card.locator('time')).toBeVisible();
   await expect(page.getByText('试用留言', { exact: true })).toBeVisible();
   await expect(comment).toHaveCount(0);
   await expect(page.getByText(draftHint, { exact: true })).toHaveCount(0);
   await edit.click();
-  await expect(comment).toBeFocused();
+  const editorTitle = card.getByRole('heading', { name: '修改留言' });
+  await expect(card.getByRole('textbox', { name: '修改留言' })).toBeFocused();
+  await expect(card.locator('time')).toHaveCount(0);
+  await expect(comment).toHaveValue('试用留言');
+  const submitComment = card.getByRole('button', { name: '保存', exact: true });
+  await expect(card.getByRole('button', { name: '删除留言' })).toHaveCount(0);
+  await expect(submitComment).toBeDisabled();
+  const titleBounds = await editorTitle.boundingBox();
+  const editorBounds = await comment.boundingBox();
+  const submitBounds = await submitComment.boundingBox();
+  expect(editorBounds.y - titleBounds.y - titleBounds.height).toBeGreaterThanOrEqual(12);
+  expect(submitBounds.y - editorBounds.y - editorBounds.height).toBeGreaterThanOrEqual(12);
+  await comment.fill('取消这次修改');
+  await card.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(card.getByText('试用留言', { exact: true })).toBeVisible();
+  expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(0);
+  await edit.click();
   await expect(comment).toHaveValue('试用留言');
   await comment.fill('修改后的试用留言');
-  await updateVote.click();
-  await expect(page).toHaveURL(isResultsPage);
+  await page.getByRole('button', { name: '下一个选项' }).click();
+  await page.getByRole('button', { name: '选择当前选项 B', exact: false }).click();
+  await submitComment.click();
+  await expect(card.getByText('修改后的试用留言', { exact: true })).toBeVisible();
+  await expect(comment).toHaveCount(0);
+  await expect(card.locator('time')).toHaveAttribute('datetime', savedComment.created_at);
+  await expect(card.getByRole('button', { name: '删除留言' })).toBeVisible();
   await expect(page.getByText('留言已更新，投票选择维持不变')).toBeVisible();
   expect(state.comments).toEqual([{ ...savedComment, body: '修改后的试用留言' }]);
   expect(state.votes).toEqual([savedVote]);
   expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(1);
+  expect(state.calls.filter(({ name }) => name === 'submit_ballot')).toHaveLength(1);
 
   await page.goto(votingLink);
+  await page.getByRole('button', { name: '上一个选项' }).click();
+  await choice.click();
   await expect(page.getByText('修改后的试用留言', { exact: true })).toBeVisible();
   await edit.click();
   await expect(comment).toHaveValue('修改后的试用留言');
@@ -85,7 +133,7 @@ test('a comment edit is rejected if the poll closes before the browser refreshes
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.locator('#vote-comment').fill('未保存的修改');
   state.polls[0].status = 'closed';
-  await page.getByRole('button', { name: '提交修改' }).click();
+  await page.getByRole('article', { name: '我的留言' }).getByRole('button', { name: '保存', exact: true }).click();
 
   await expect(page.getByText('投票已结束，留言不能编辑。')).toBeVisible();
   expect(state.calls.filter(({ name }) => name === 'update_comment')).toHaveLength(1);
@@ -144,6 +192,8 @@ for (const closed of [false, true]) {
     if (!closed) {
       await edit.click();
       await comment.fill('未提交的留言草稿');
+      await expect(remove).toHaveCount(0);
+      await page.reload();
     }
     await remove.click();
     await dialog.getByRole('button', { name: '删除留言' }).click();

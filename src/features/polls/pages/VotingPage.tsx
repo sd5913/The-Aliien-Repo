@@ -15,9 +15,15 @@ import { Modal } from "../../../components/ui/Modal";
 import { Toast } from "../../../components/ui/Toast";
 import { usePolls } from "../hooks/usePolls";
 import { OptionCarousel } from "../components/OptionCarousel";
+import { CommentAvatar } from "../components/CommentList";
 import { getVoter, isPollOwner } from "../utils/voting";
 import { optionColor } from "../utils/optionColors";
 import pourSoundUrl from "../../../assets/audio/vote-pour.mp3";
+
+function isPollClosedError(error: unknown) {
+  return error && typeof error === "object" && "message" in error &&
+    /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(String(error.message));
+}
 
 export function VotingPage() {
   const { id = "" } = useParams();
@@ -25,7 +31,7 @@ export function VotingPage() {
 }
 
 function PollVotingForm({ id }: { id: string }) {
-  const { t, participants } = useLocale();
+  const { t, locale, participants } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = pollReturnTo(location);
@@ -100,6 +106,7 @@ function PollVotingForm({ id }: { id: string }) {
   const letter = (index: number) => String.fromCharCode(65 + index);
   const selectedIndex = poll.options.findIndex((option) => option.id === selectedId);
   const selectedOption = selectedIndex >= 0 ? poll.options[selectedIndex] : undefined;
+  const activeOptionSelected = Boolean(activeOption && selectedId === activeOption.id);
   const commentLocked = !open || Boolean(existingComment && existingComment.id !== editingCommentId);
   const submittedComment = (commentLocked ? existingComment?.text ?? "" : comment).trim();
   const resultsPath = pollPath(poll.id, "results", returnTo);
@@ -140,10 +147,26 @@ function PollVotingForm({ id }: { id: string }) {
       navigate(resultsPath, commentOnly ? { state: { commentFeedback: "comment.updated" } } : undefined);
     } catch (error) {
       console.error("Could not save vote.", error);
-      if (error && typeof error === "object" && "message" in error && /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(String(error.message))) {
+      if (isPollClosedError(error)) {
         setToast(commentOnly ? "comment.editClosed" : "vote.closed");
       } else setToast(commentOnly ? "comment.saveFailed" : "vote.saveFailed");
     } finally { setSaving(false); }
+  };
+
+  const saveComment = async () => {
+    if (!existingComment || !accountUser || commentLocked || saving || !submittedComment) return;
+    if (!isPollOpen(poll)) { setToast("comment.editClosed"); return; }
+    try {
+      setSaving(true);
+      await editComment(poll.id, existingComment.id, submittedComment);
+      setComment(submittedComment);
+      setEditingCommentId(null);
+      setToast("comment.updated");
+    } catch (error) {
+      setToast(isPollClosedError(error) ? "comment.editClosed" : "comment.saveFailed");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const submitVote = async () => {
@@ -175,6 +198,19 @@ function PollVotingForm({ id }: { id: string }) {
     }
   };
 
+  const commentDate = existingComment ? new Date(existingComment.createdAt) : null;
+  const publishedDate = commentDate && Number.isFinite(commentDate.getTime())
+    ? commentDate.toLocaleDateString(locale, { month: "numeric", day: "numeric" })
+    : "";
+  const commentAuthor = participant?.nickname ?? existingComment?.voter.nickname ?? "";
+  const commentInput = !commentLocked && (
+    <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser || saving}
+      autoFocus={Boolean(existingComment)} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin}
+      onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")}
+      aria-labelledby={existingComment ? "vote-edit-comment-heading" : undefined}
+      aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+  );
+
   return (
     <PageShell
       showNavigation={false}
@@ -203,6 +239,7 @@ function PollVotingForm({ id }: { id: string }) {
       }} />
       <section className="vote-cup-card">
         <audio key={id} ref={pourAudio} src={pourSoundUrl} preload="auto" />
+        {!activeOptionSelected && <p className="vote-cup-selection-status">{t("vote.unselected")}</p>}
         <button className="vote-cup-confirm" disabled={saving || !open || !activeOption} onClick={() => {
           if (!accountUser) {
             const saved = saveDraft("bothpls:draft:vote:pending:" + id, { activeId: activeOption.id, selectedId: activeOption.id, comment });
@@ -219,8 +256,8 @@ function PollVotingForm({ id }: { id: string }) {
             audio.currentTime = 0;
             void audio.play().catch(() => { /* Voting still works if playback is blocked. */ });
           }
-        }} aria-pressed={selectedId === activeOption?.id} aria-label={t("vote.selectAria", { letter: letter(activeIndex), name: activeOption?.name ?? "" })}>
-          {selectedId === activeOption?.id ? t("vote.selected", { letter: letter(activeIndex) }) : t("vote.select", { letter: letter(activeIndex) })}
+        }} aria-pressed={activeOptionSelected} aria-label={t("vote.selectAria", { letter: letter(activeIndex), name: activeOption?.name ?? "" })}>
+          {t(activeOptionSelected ? "vote.selected" : "vote.select", { letter: letter(activeIndex) })}
         </button>
         <div className="vote-cup-choice">
           <svg className="vote-cup-art" viewBox="0 0 260 245" aria-hidden="true">
@@ -240,33 +277,53 @@ function PollVotingForm({ id }: { id: string }) {
               </g>}
             </g>}
           </svg>
-          <span className="vote-cup-label" aria-live="polite">{selectedOption ? t("vote.picked", { letter: letter(selectedIndex) }) : t("vote.select", { letter: letter(activeIndex) })}</span>
+          {selectedOption && <span className="vote-cup-label" aria-live="polite">{t("vote.picked", { letter: letter(selectedIndex) })}</span>}
         </div>
       </section></>}
-      <div className="vote-comment-heading">
-        {commentLocked ? (
-          <h2 className="field-label comment-input-label">{t("comment.mine")}</h2>
-        ) : (
-          <label className="field-label comment-input-label" htmlFor="vote-comment">
-            {existingComment ? t("comment.mine") : <>{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></>}
-          </label>
+      <div className="vote-comment-section">
+        {existingComment ? (
+          <>
+            <h2 id="vote-own-comment-heading" className="field-label comment-input-label">{t("comment.mine")}</h2>
+            <article className={`vote-comment-card${commentLocked ? "" : " is-editing"}`} aria-labelledby="vote-own-comment-heading">
+              {commentLocked ? (
+                <>
+                  <CommentAvatar avatar={participant?.avatar ?? existingComment.voter.avatar} nickname={commentAuthor} />
+                  <strong className="vote-comment-author">{commentAuthor}</strong>
+                  {publishedDate && <time dateTime={existingComment.createdAt}>{publishedDate}</time>}
+                  <p className="vote-comment-text">{existingComment.text}</p>
+                  <div className="vote-comment-actions">
+                    {open && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
+                    <button type="button" className="vote-comment-delete" aria-label={t("comment.delete")} disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("common.delete")}</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3 id="vote-edit-comment-heading">{t("comment.edit")}</h3>
+                  {commentInput}
+                  <div className="vote-comment-actions">
+                    <button type="button" className="button-soft" disabled={saving} onClick={() => {
+                      setComment(existingComment.text);
+                      setEditingCommentId(null);
+                    }}>{t("common.cancel")}</button>
+                    <button type="button" className="purple-button" disabled={saving || !submittedComment || submittedComment === existingComment.text}
+                      onClick={() => void saveComment()}>{t(saving ? "common.saving" : "common.save")}</button>
+                  </div>
+                </>
+              )}
+            </article>
+          </>
+        ) : !commentLocked && (
+          <>
+            <label className="field-label comment-input-label" htmlFor="vote-comment">
+              {t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span>
+            </label>
+            {commentInput}
+          </>
         )}
-        {existingComment && <div className="vote-comment-actions">
-          {open && commentLocked && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
-          <button type="button" className="vote-comment-delete" disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("comment.delete")}</button>
-        </div>}
+        {!commentLocked && <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>}
       </div>
-      {commentLocked ? (
-        <p className="vote-comment-text">{existingComment?.text}</p>
-      ) : (
-        <>
-          <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser || saving} autoFocus={Boolean(existingComment)} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
-          <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
-        </>
-      )}
       {!open && <p className="field-hint vote-comment-draft-hint">{t("comment.editClosed")}</p>}
-      {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
-      {open && <p className="vote-cup-note">{t("vote.editable")}</p>}
+      {open && !existingVote && !existingComment && <p className="vote-cup-note">{t("vote.editable")}</p>}
       {commentDeleteMode && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!saving) setCommentDeleteMode(null); }} actions={<>
         <button type="button" className="button-soft" disabled={saving} onClick={() => setCommentDeleteMode(null)}>{t("common.cancel")}</button>
         <button type="button" className="danger-button" disabled={saving} onClick={() => void confirmCommentDelete()}>{t(saving ? "comment.deleting" : commentDeleteMode === "ballot" ? "vote.deleteAndSubmit" : "comment.delete")}</button>
