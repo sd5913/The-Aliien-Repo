@@ -639,6 +639,9 @@ h1, h2, h3 { color: var(--deep-purple); }
 .lightbox-image span { color: #a78bfa; font-size: 60px; }
 .toast-message { position: absolute; z-index: 30; bottom: 93px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 34px); padding: 12px 18px; border: 1px solid #ffffffc9; border-radius: 999px; background: #4c1d95eF; box-shadow: 0 8px 24px #32115433; color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
 .has-bottom-nav .toast-message { bottom: 112px; }
+@media (prefers-reduced-motion: no-preference) {
+  .toast-message { animation: motion-fade-in 140ms ease-out; }
+}
 
 @media (min-width: 600px) {
   .app-shell, .participant-page { border-radius: 30px; }

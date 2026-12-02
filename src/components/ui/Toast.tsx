@@ -7,5 +7,5 @@ export function Toast({ message, onClose }: { message: string; onClose: () => vo
   }, [message, onClose]);
 
   if (!message) return null;
-  return <div className="toast-message" role="status">✦ {message}</div>;
+  return <div key={message} className="toast-message" role="status">✦ {message}</div>;
 }
