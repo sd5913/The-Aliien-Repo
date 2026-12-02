@@ -204,7 +204,8 @@ test('changing user language changes target and does not reuse another language 
   await page.goto('/');
   await expect(page.locator('.my-poll-card h3').first()).toHaveText('Weekend plans');
   await page.goto('/settings/preferences');
-  await page.locator('select').selectOption('zh-CN');
+  await page.getByRole('button', { name: 'Language · English' }).click();
+  await page.getByRole('group', { name: 'Language', exact: true }).getByRole('button', { name: '中文（简体）' }).click();
   await page.goto('/');
   await expect(page.locator('.my-poll-card h3').first()).toHaveText('周末计划');
   expect(state.targets).toEqual(['en', 'zh-CN']);

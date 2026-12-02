@@ -14,6 +14,33 @@ test('mobile web settings omit the iOS permission, notification and feedback ent
   await expect(about.locator('.settings-row-label')).toHaveText(['使用说明', '当前版本', '更新日志']);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath('settings-web.png'), fullPage: true });
+
+  const trigger = general.getByRole('button', { name: '语言 · 中文（简体）' });
+  const chevron = trigger.locator('.app-icon');
+  const options = general.getByRole('group', { name: '语言', exact: true });
+  await expect(trigger).toHaveCSS('border-top-width', '0px');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  const collapsedChevron = await chevron.evaluate(icon => getComputedStyle(icon).maskImage);
+  expect(collapsedChevron).not.toBe('none');
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(chevron).not.toHaveCSS('mask-image', collapsedChevron);
+  await expect(options.getByRole('button')).toHaveText(['中文（简体）', 'English', '한국어']);
+  await expect(options.getByRole('button', { name: '中文（简体）' })).toHaveAttribute('aria-pressed', 'true');
+  const markerCenters = await options.locator('.settings-language-indicator').evaluateAll(markers =>
+    markers.map(marker => getComputedStyle(marker, '::after').content));
+  expect(markerCenters).toEqual(['""', 'none', 'none']);
+  await page.screenshot({ path: testInfo.outputPath('settings-language-open.png'), fullPage: true });
+
+  await options.getByRole('button', { name: 'English' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(chevron).toHaveCSS('mask-image', collapsedChevron);
+  await trigger.press('Enter');
+  await expect(options).toBeVisible();
+  await page.getByRole('heading', { name: '设置', exact: true }).click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('the iOS settings preview keeps its language and back navigation working', async ({ page }, testInfo) => {
@@ -35,13 +62,15 @@ test('the iOS settings preview keeps its language and back navigation working', 
   await expect(page.getByText('退出登录')).toBeInViewport();
   const log = page.getByRole('button', { name: '更新日志' });
   await expect(log).toBeVisible();
-  await expect(page.locator('.app-shell .app-icon')).toHaveCount(6);
+  await expect(page.locator('.app-shell .app-icon')).toHaveCount(7);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath('settings-preview.png') });
   await log.click();
   await expect(log).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('combobox').selectOption('en-US');
+  await page.getByRole('button', { name: '语言 · 中文（简体）' }).click();
+  await page.getByRole('group', { name: '语言', exact: true }).getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Language · English' })).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('link', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/settings$/);
 });
