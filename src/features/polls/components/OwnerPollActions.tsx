@@ -7,7 +7,13 @@ import { Toast } from "../../../components/ui/Toast";
 import { isPollOpen } from "../../../components/ui/StatusPill";
 import type { Poll } from "../../../types/poll";
 
-export function OwnerPollActions({ poll, onShare, onEnd, onDelete }: { poll: Poll; onShare: () => void; onEnd: () => Promise<void>; onDelete: () => Promise<void> }) {
+export function OwnerPollActions({ poll, onShare, onShareResult, onEnd, onDelete }: {
+  poll: Poll;
+  onShare: () => void;
+  onShareResult: () => Promise<void>;
+  onEnd: () => Promise<void>;
+  onDelete: () => Promise<void>;
+}) {
   const { t } = useLocale();
   const [mode, setMode] = useState<"menu" | "end" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,11 +32,12 @@ export function OwnerPollActions({ poll, onShare, onEnd, onDelete }: { poll: Pol
     } finally { setBusy(false); }
   };
   return <>
-    <button className="settings-nav-button" aria-label={t("poll.manage")} onClick={() => setMode("menu")}>···</button>
-    {mode === "menu" && <Modal title={t("poll.manage")} onClose={() => setMode(null)}>
+    <button className="settings-nav-button poll-manage-button" aria-label={t("poll.manage")} onClick={() => setMode("menu")}>···</button>
+    {mode === "menu" && <Modal title={t("poll.manage")} onClose={() => setMode(null)} showSparkle={false} className="poll-manage-modal">
       <div className="owner-action-menu">
-        {isPollOpen(poll) && <button className="button-soft" onClick={() => navigate(`/create?id=${poll.id}&returnTo=${encodeURIComponent(location.pathname)}`)}>{t("poll.editDeadline")}</button>}
+        {isPollOpen(poll) && <button className="button-soft" onClick={() => navigate(`/create?id=${poll.id}&returnTo=${encodeURIComponent(location.pathname)}`)}>{t("poll.edit")}</button>}
         <button className="button-soft" onClick={() => { setMode(null); onShare(); }}>{t("poll.share")}</button>
+        <button className="button-soft" onClick={() => { setMode(null); void onShareResult(); }}>{t("results.shareResult")}</button>
         {isPollOpen(poll) && <button className="button-soft" onClick={() => setMode("end")}>{t("poll.end")}</button>}
         <button className="danger-button" onClick={() => setMode("delete")}>{t("poll.delete")}</button>
       </div>

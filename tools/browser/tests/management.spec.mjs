@@ -35,16 +35,22 @@ test('foreign account never receives the owner menu', async ({ page }) => {
   await expect(page.getByRole('button', { name: '分享结果' })).toHaveCount(0);
 });
 
-test('only the owner sees the bottom result share action and uploaded option photos', async ({ page }) => {
+test('the owner copies the results link from the management menu', async ({ page }) => {
   const state = await mockApp(page);
   state.polls[0].poll_options[0].image_url = 'https://example.invalid/cat.png';
-  await page.goto(`/poll/${pollId}/results`);
-  const share = page.getByRole('button', { name: '分享结果' });
-  await expect(share).toBeVisible();
+  await page.goto(`/poll/${pollId}/results?returnTo=%2Fsettings`);
   await expect(page.locator('.result-option-row').first().locator('img.result-option-image')).toHaveAttribute('src', 'https://example.invalid/cat.png');
   await expect(page.locator('.result-option-row').nth(1).locator('.result-color')).toBeVisible();
-  await share.click();
+  await expect(page.getByRole('button', { name: '分享结果', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '管理投票', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: '管理投票', exact: true });
+  await expect(menu.locator('.owner-action-menu button')).toHaveText(['编辑投票', '分享投票', '分享结果', '结束投票', '删除投票']);
+  await menu.getByRole('button', { name: '分享结果', exact: true }).click();
+  await expect(menu).toHaveCount(0);
   await expect(page.getByText('结果链接已复制')).toBeVisible();
+  expect(await page.evaluate(() => window.shareClipboardWrites)).toEqual([
+    `${new URL(page.url()).origin}/poll/${pollId}/results`,
+  ]);
 });
 
 test('foreign account cannot open result sharing via the creation query', async ({ page }) => {

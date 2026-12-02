@@ -12,7 +12,6 @@ import { Toast } from "../../../components/ui/Toast";
 import { PollCard } from "../../polls/components/PollCard";
 import { usePolls } from "../../polls/hooks/usePolls";
 import { isPollOwner } from "../../polls/utils/voting";
-import { isPollOpen } from "../../../components/ui/StatusPill";
 import { pollPath } from "../../polls/utils/navigation";
 import type { Poll } from "../../../types/poll";
 
@@ -48,7 +47,7 @@ function RetryIconButton({ onClick }: { onClick: () => void }) {
 
 export function HomePage() {
   const { t, locale, setLocale } = useLocale();
-  const { polls, loading, error, syncError, refresh, removePoll, updatePoll, hasMore, loadingMore, loadMore } =
+  const { polls, loading, error, syncError, refresh, hasMore, loadingMore, loadMore } =
     usePolls({ recent: true });
   const {
     polls: squarePolls,
@@ -172,11 +171,7 @@ export function HomePage() {
   const confirmDelete = async () => {
     if (!deleting) return;
     try {
-      await (
-        polls.some((item) => item.id === deleting.id)
-          ? removePoll
-          : removeSquarePoll
-      )(deleting.id);
+      await removeSquarePoll(deleting.id);
       void refreshSquare();
       setExpandedPollId(null);
       setToast("poll.deleted");
@@ -190,11 +185,7 @@ export function HomePage() {
 
   const endPoll = async (poll: Poll) => {
     try {
-      await (
-        polls.some((item) => item.id === poll.id)
-          ? updatePoll
-          : updateSquarePoll
-      )(poll.id, (current) => ({ ...current, status: "closed" }));
+      await updateSquarePoll(poll.id, (current) => ({ ...current, status: "closed" }));
       void refreshSquare();
       setExpandedPollId(null);
       setToast("poll.ended");
@@ -270,7 +261,7 @@ export function HomePage() {
         </h1>
         <p>{t("home.intro")}</p>
         <Link to="/create" className="purple-button">
-          {t("home.startPoll")} <span>↗</span>
+          {t("home.startPoll")}
         </Link>
         {accountUser ? (
           <Link to="/settings" className="auth-quick-link">
@@ -377,15 +368,7 @@ export function HomePage() {
         aria-labelledby="home-square-tab"
         hidden={tab !== "square"}
       >
-        <div className="section-title-row">
-          <div>
-            <span className="eyebrow">{t("home.squareEyebrow")}</span>
-            <h2>{t("home.tabSquare")}</h2>
-            <p className="home-square-description">
-              {t("home.squareDescription")}
-            </p>
-          </div>
-        </div>
+        <p className="home-square-description">{t("home.squareDescription")}</p>
         {squareLoading && (
           <LoadingState message={t("home.squareLoading")} />
         )}
@@ -452,12 +435,6 @@ export function HomePage() {
         aria-labelledby="home-recent-tab"
         hidden={tab !== "recent"}
       >
-        <div className="section-title-row">
-          <div>
-            <span className="eyebrow">{t("home.decideTogether")}</span>
-            <h2>{t("home.recent")}</h2>
-          </div>
-        </div>
         {loading ? (
           <LoadingState />
         ) : error ? (
@@ -465,7 +442,7 @@ export function HomePage() {
             {t("home.recentLoadFailed")}
             <RetryIconButton onClick={() => void refresh()} />
           </p>
-        ) : recent.length ? (
+        ) : recent.length || hasMore || syncError ? (
           <>
             <div className="poll-card-list">
               {recent.map((poll, index) => (
@@ -473,15 +450,7 @@ export function HomePage() {
                   key={poll.id}
                   poll={poll}
                   entryOrder={index}
-                  to={pollPath(
-                    poll.id,
-                    isPollOpen(poll) &&
-                      !isPollOwner(poll, accountUser?.id ?? "") &&
-                      !poll.participatedByCurrentIdentity
-                      ? "vote"
-                      : "results",
-                    "/",
-                  )}
+                  to={pollPath(poll.id, "results", "/")}
                   returnTo="/"
                   expanded={expandedPollId === poll.id}
                   onExpand={(next) => setExpandedPollId(next ? poll.id : null)}

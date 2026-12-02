@@ -39,12 +39,13 @@ for (const locale of ['zh-CN', 'en-US', 'ko-KR']) {
     await infoButton.press('Escape');
     await expect(page.locator('.poll-translation-notice')).toBeHidden();
     await expect(page.locator('.voting-title p')).toHaveText(words[1]);
-    await expect(page.locator('.text-option-content strong')).toHaveText(words[2]);
+    const currentOption = page.locator('.carousel-slide[aria-hidden="false"] .text-option-content strong');
+    await expect(currentOption).toHaveText(words[2]);
     await page.locator('.carousel-arrow-next').click();
-    await expect(page.locator('.text-option-content strong')).toHaveText(words[3]);
+    await expect(currentOption).toHaveText(words[3]);
     await page.locator('.poll-translation-toggle').click();
     await expect(page.locator('.voting-title h1, .results-heading h1')).toHaveText('週末の予定');
-    await expect(page.locator('.text-option-content strong')).toHaveText('커피');
+    await expect(currentOption).toHaveText('커피');
     await page.locator('.poll-translation-toggle').click();
     await expect(page.locator('.voting-title h1, .results-heading h1')).toHaveText(words[0]);
     expect(state.translationCalls).toBe(1); expect(state.targets).toEqual([target]);
@@ -106,7 +107,7 @@ test('card translation toggle does not navigate and source edits invalidate cach
 });
 
 for (const width of [320, 390]) {
-  test(`notice follows the reference layout without moving the card at ${width}px`, async ({ page }, info) => {
+  test(`translation below the deadline keeps equal spacing and opens its notice within the card at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     const state = await setup(page, { locale: 'ko-KR' });
     state.translations = { '週末の予定': '어느 쪽을 선택하는 게 좋을까요?', '散步': '취침 시간이 다가온다', '커피': '늦게까지 일하기' };
@@ -118,7 +119,7 @@ for (const width of [320, 390]) {
     const notice = card.locator('.poll-translation-notice');
     const status = card.locator('.my-poll-ticket-status');
     await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveText('원문 보기↗');
+    await expect(toggle).toHaveText('원문 보기');
     await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(toggle).toHaveCSS('border-top-width', '0px');
     await expect(notice).toBeHidden();
@@ -127,8 +128,21 @@ for (const width of [320, 390]) {
     const cardBefore = await card.boundingBox();
     const text = await toggle.boundingBox();
     const icon = await circle.boundingBox();
+    const textGaps = await card.evaluate(element => {
+      const title = element.querySelector('.my-poll-ticket-main h3').getBoundingClientRect();
+      const toggle = element.querySelector('.poll-translation-toggle');
+      const row = toggle.getBoundingClientRect();
+      const style = getComputedStyle(toggle);
+      const status = element.querySelector('.my-poll-ticket-status').getBoundingClientRect();
+      const deadline = element.querySelector('.my-poll-deadline').getBoundingClientRect();
+      return [status.top - title.bottom, deadline.top - status.bottom,
+        row.top + parseFloat(style.paddingTop) - deadline.bottom];
+    });
+    expect(textGaps).toEqual([5, 5, 5]);
     expect(Math.abs(text.y + text.height / 2 - icon.y - icon.height / 2)).toBeLessThan(1);
-    expect(icon.x - (text.x + text.width)).toBeCloseTo(11, 0);
+    expect(icon.width).toBe(12);
+    expect(icon.height).toBe(12);
+    expect(icon.x - (text.x + text.width)).toBeCloseTo(12, 0);
     await alert.click();
     await expect(notice).toBeVisible();
     await expect(notice).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -137,7 +151,10 @@ for (const width of [320, 390]) {
     const cardAfter = await card.boundingBox();
     const statusAfter = await status.boundingBox();
     const iconCenter = iconAfter.x + iconAfter.width / 2;
-    expect(bubble.y).toBeGreaterThan(iconAfter.y + iconAfter.height);
+    expect(bubble.width).toBe(width === 320 ? 104 : 120);
+    expect(bubble.height % 4).toBe(0);
+    expect(bubble.y + bubble.height).toBeLessThan(iconAfter.y);
+    expect(bubble.y).toBeGreaterThan(cardAfter.y + 8);
     expect(bubble.x).toBeLessThan(iconCenter);
     expect(bubble.x + bubble.width).toBeGreaterThan(iconCenter);
     expect(bubble.x + bubble.width).toBeLessThan(cardAfter.x + cardAfter.width - 8);
@@ -205,9 +222,11 @@ test('duplicate text and blank descriptions preserve every option', async ({ pag
   state.polls[0].poll_options[1].label = '散步';
   await page.goto(`/poll/${pollId}`);
   await expect(page.locator('.voting-title h1')).toHaveText('Weekend plans');
-  await expect(page.locator('.text-option-content strong')).toHaveText('Take a walk');
+  const activeOption = page.locator('.carousel-slide[aria-hidden="false"] .text-option-content strong');
+  await expect(activeOption).toHaveText('Take a walk');
   await page.locator('.carousel-arrow-next').click();
-  await expect(page.locator('.text-option-content strong')).toHaveText('Take a walk');
+  await expect(page.locator('.carousel-count')).toHaveText('2/2');
+  await expect(activeOption).toHaveText('Take a walk');
   expect(state.translationCalls).toBe(1);
 });
 

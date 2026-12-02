@@ -8,8 +8,8 @@ import logoUrl from "../../../../images/logo.png";
 
 export const pollUrl = (id: string) => `${publicAppOrigin}/poll/${encodeURIComponent(id)}`;
 
-export async function copyPollLink(id: string) {
-  const value = pollUrl(id);
+export async function copyPollLink(id: string, page: "vote" | "results" = "vote") {
+  const value = `${pollUrl(id)}${page === "results" ? "/results" : ""}`;
   try {
     if (!navigator.clipboard) throw new Error("Clipboard unavailable");
     await navigator.clipboard.writeText(value);

@@ -19,7 +19,7 @@ interface PollCardProps {
   to: string;
   interactive?: boolean;
   compact?: boolean;
-  surface?: "personal" | "square";
+  surface?: "recent" | "square";
   returnTo?: string;
   expanded: boolean;
   onExpand: (expanded: boolean) => void;
@@ -33,7 +33,7 @@ export function PollCard({
   to,
   interactive = true,
   compact = false,
-  surface = "personal",
+  surface = "recent",
   returnTo = "/",
   expanded,
   onExpand,
@@ -179,7 +179,7 @@ export function PollCard({
       >
         <PollOptionPreviews options={displayed.options} />
         <div className="my-poll-ticket-copy">
-          {(owner || (surface !== "square" && poll.participatedByCurrentIdentity)) && <div className="poll-identity-badges">{owner && <span>{t("poll.createdByMe")}</span>}{!owner && surface !== "square" && poll.participatedByCurrentIdentity && <span>{t("poll.votedByMe")}</span>}</div>}
+          {surface === "square" && owner && <div className="poll-identity-badges"><span>{t("poll.createdByMe")}</span></div>}
           {interactive ? (
             <Link className="my-poll-ticket-main" to={to} state={{ returnTo }}>
               <h3>{displayed.title}</h3>
@@ -189,10 +189,9 @@ export function PollCard({
               <h3>{displayed.title}</h3>
             </div>
           )}
-          <PollTranslationControl translation={translation} />
           <p className="my-poll-ticket-status">{t(isPollOpen(poll) ? "poll.open" : "poll.closed")} · {surface === "square" ? t("poll.squareParticipants", { count: poll.voteCount ?? poll.votes.length }) : votes(poll.voteCount ?? poll.votes.length)}</p>
           <p className="my-poll-deadline">{t("poll.deadlineValue", { date: deadline })}</p>
-          {surface === "square" && (interactive ? <Link className="square-vote-link" to={to} state={{ returnTo }}>{t(owner || poll.participatedByCurrentIdentity ? "poll.squareResults" : "poll.squareVote")} <span aria-hidden="true">↗</span></Link> : <span className="square-vote-link">{t(owner || poll.participatedByCurrentIdentity ? "poll.squareResults" : "poll.squareVote")}</span>)}
+          <PollTranslationControl translation={translation} showArrow={false} />
           {interactive && shareAllowed && <button className="my-poll-share" onClick={share} aria-label={t("poll.share")}>
             <AppIcon name="share" size={20} />
           </button>}

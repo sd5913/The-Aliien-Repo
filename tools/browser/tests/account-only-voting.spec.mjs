@@ -113,11 +113,11 @@ test('signed-in accounts can open poll cards while legacy read RPCs are still de
   const state = await mockApp(page, { legacyAccountReads: true });
   await page.goto('/');
   await page.getByRole('tab', { name: '最近', exact: true }).click();
-  await expect(page.locator('.home-recent:not(.home-square)').getByRole('heading', { name: '浏览器测试投票' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '还没有最近投票' })).toBeVisible();
   await page.getByRole('tab', { name: '广场', exact: true }).click();
   await page.locator('.home-square').getByRole('heading', { name: '浏览器测试投票' }).click();
   await expect(page).toHaveURL(new RegExp('/poll/' + pollId));
   await expect(page.getByRole('heading', { name: '浏览器测试投票' })).toBeVisible();
-  expect(state.calls.some(c => c.name === 'my_voted_polls')).toBe(true);
+  expect(state.calls.some(c => c.name === 'recent_polls')).toBe(true);
   expect(state.calls.some(c => c.name === 'own_comments')).toBe(true);
 });
