@@ -232,7 +232,6 @@ export default {
   "poll.empty": "暂时未有投票",
   "poll.emptyDetails": "开个投票，请朋友帮你选。",
   "poll.emptyFilter": "暂时未有这类投票",
-  "poll.collection": "记下每个小点子",
   "poll.mine": "我的投票",
   "poll.moreLoading": "正在载入更多…",
   "poll.more": "载入更多投票",

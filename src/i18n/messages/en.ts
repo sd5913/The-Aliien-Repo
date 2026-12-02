@@ -232,7 +232,6 @@ export default {
   "poll.empty": "No polls yet",
   "poll.emptyDetails": "Create a poll and ask your friends to help you choose.",
   "poll.emptyFilter": "No polls match this filter",
-  "poll.collection": "Save your ideas",
   "poll.mine": "My polls",
   "poll.moreLoading": "Loading more…",
   "poll.more": "Load more polls",

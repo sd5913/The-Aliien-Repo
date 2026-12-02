@@ -286,7 +286,8 @@ h1, h2, h3 { color: var(--deep-purple); }
 
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 19px; }
 .page-heading h1 { margin: 5px 0 0; font-size: 26px; letter-spacing: -.5px; }
-.my-heading { align-items: end; }
+.my-heading { align-items: end; margin-top: 0; }
+.my-heading h1 { margin-top: 0; }
 .create-shortcut { min-height: 39px; padding: 0 15px; white-space: nowrap; font-size: 11px; }
 .filter-tabs { display: flex; gap: 8px; margin-bottom: 16px; padding: 5px; border-radius: 999px; background: #ffffff86; }
 .filter-tabs button { flex: 1; height: 34px; border: 0; border-radius: 999px; background: transparent; color: #8e6ab3; font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -700,7 +701,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .settings-heading h1 { margin: 5px 0 4px; font-size: 26px; letter-spacing: -.5px; }
 .settings-heading p { margin: 0; color: #8969a6; font-size: 12px; }
 .settings-card { margin-bottom: 13px; padding: 16px; border: 1px solid #fff; border-radius: 24px; background: #ffffffa8; box-shadow: var(--soft-shadow); }
-.settings-profile-intro { margin: 8px 0 22px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.settings-profile-intro { margin: 8px 0 24px; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .settings-profile-intro .profile-summary { border: 0; padding: 12px 0; background: transparent; box-shadow: none; }
 .settings-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .settings-section-heading h2 { margin: 4px 0 0; font-size: 17px; }

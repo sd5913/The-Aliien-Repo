@@ -232,7 +232,6 @@ export default {
   "poll.empty": "아직 투표가 없어요",
   "poll.emptyDetails": "투표를 만들고 친구들에게 골라 달라고 해 보세요.",
   "poll.emptyFilter": "이 상태의 투표가 아직 없어요",
-  "poll.collection": "작은 고민을 하나씩 모아요",
   "poll.mine": "내 투표",
   "poll.moreLoading": "더 불러오는 중…",
   "poll.more": "투표 더 불러오기",

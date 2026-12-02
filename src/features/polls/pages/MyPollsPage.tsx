@@ -290,7 +290,10 @@ export function MyPollsSection({ showCreateButton = true, personalPageStyle = fa
 
   return (
     <section className={personalPageStyle ? "settings-my-polls" : undefined}>
-      <div className="page-heading my-heading"><div><span className="eyebrow">{t("poll.collection")}</span><h1>{t("poll.mine")}</h1></div>{showCreateButton && <Link to="/create" className="purple-button create-shortcut">＋ {t("poll.create")}</Link>}</div>
+      <div className="page-heading my-heading">
+        <h1>{t("poll.mine")}</h1>
+        {showCreateButton && <Link to="/create" className="purple-button create-shortcut">＋ {t("poll.create")}</Link>}
+      </div>
       <div className="filter-tabs my-poll-filter-tabs" data-filter={filter} role="tablist" aria-label={t("poll.mine")}
         onKeyDown={(event) => {
           const index = filterTabs.indexOf(filter);
