@@ -204,12 +204,13 @@ export function HomePage() {
     }
   };
 
-  const squareCards = squarePolls.map((poll) => {
+  const squareCards = squarePolls.map((poll, index) => {
     const owner = isPollOwner(poll, accountUser?.id ?? "");
     return (
       <PollCard
         key={poll.id}
         poll={poll}
+        entryOrder={index}
         surface="square"
         to={pollPath(poll.id, owner || poll.participatedByCurrentIdentity ? "results" : "vote", "/")}
         returnTo="/"
@@ -467,10 +468,11 @@ export function HomePage() {
         ) : recent.length ? (
           <>
             <div className="poll-card-list">
-              {recent.map((poll) => (
+              {recent.map((poll, index) => (
                 <PollCard
                   key={poll.id}
                   poll={poll}
+                  entryOrder={index}
                   to={pollPath(
                     poll.id,
                     isPollOpen(poll) &&
