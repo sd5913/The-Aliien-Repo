@@ -22,12 +22,14 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await expect(page.getByText('未选中', { exact: true })).toBeVisible();
   await expect(choice).toHaveText('选择 A');
   await expect(choice).toHaveAttribute('aria-pressed', 'false');
+  await expect(choice).toHaveCSS('height', '40px');
   await expect(choice).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(choice).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   const unselectedWidth = await choice.evaluate(button => button.offsetWidth);
   const buttonBackground = await choice.evaluate(button => getComputedStyle(button).backgroundColor);
   await choice.click();
   await expect(page.getByText('未选中', { exact: true })).toHaveCount(0);
+  await expect(choice).toHaveCSS('height', '40px');
   await expect(choice).toHaveCSS('background-color', buttonBackground);
   await expect(choice).toHaveCSS('border-top-color', 'rgb(124, 58, 237)');
   expect(await choice.evaluate(button => button.offsetWidth)).toBe(unselectedWidth);
