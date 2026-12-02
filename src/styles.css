@@ -263,16 +263,20 @@ h1, h2, h3 { color: var(--deep-purple); }
 .filter-tabs button.active { color: #fff; background: linear-gradient(100deg, #7c3aed, #a855f7); box-shadow: 0 4px 10px #7c3aed33; }
 .home-poll-tabs { position: sticky; top: 0; z-index: 3; -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
 .home-poll-tabs ~ [role="tabpanel"] { min-height: calc(100% - 60px); }
-.home-poll-tabs::before { content: ""; position: absolute; inset: 5px auto 5px 5px; width: calc((100% - 18px) / 2); border-radius: 999px; background: linear-gradient(100deg, #7c3aed, #a855f7); box-shadow: 0 4px 10px #7c3aed33; pointer-events: none; }
+.my-poll-filter-tabs { position: relative; }
+.home-poll-tabs::before, .my-poll-filter-tabs::before { content: ""; position: absolute; inset: 5px auto 5px 5px; width: calc((100% - 18px) / 2); border-radius: 999px; background: linear-gradient(100deg, #7c3aed, #a855f7); box-shadow: 0 4px 10px #7c3aed33; pointer-events: none; }
+.my-poll-filter-tabs::before { width: calc((100% - 26px) / 3); }
 .home-poll-tabs[data-active-tab="recent"]::before { transform: translateX(calc(100% + 8px)); }
-.home-poll-tabs button { position: relative; }
-.home-poll-tabs button.active { background: transparent; box-shadow: none; }
+.my-poll-filter-tabs[data-filter="active"]::before { transform: translateX(calc(100% + 8px)); }
+.my-poll-filter-tabs[data-filter="ended"]::before { transform: translateX(calc(200% + 16px)); }
+.home-poll-tabs button, .my-poll-filter-tabs button { position: relative; min-width: 0; }
+.home-poll-tabs button.active, .my-poll-filter-tabs button.active { background: transparent; box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .home-poll-tabs::before { transition: transform 250ms ease-in-out; }
-  .home-poll-tabs button { transition: color 150ms ease-out; }
-  .home-poll-tabs[data-tab-switched="true"] ~ [role="tabpanel"]:not([hidden]) { animation: home-tab-fade 180ms ease-out; }
+  .home-poll-tabs::before, .my-poll-filter-tabs::before { transition: transform 250ms ease-in-out; }
+  .home-poll-tabs button, .my-poll-filter-tabs button { transition: color 150ms ease-out; }
+  .home-poll-tabs[data-tab-switched="true"] ~ [role="tabpanel"]:not([hidden]), .my-poll-filter-panel-enter { animation: poll-panel-in 180ms ease-out; }
 }
-@keyframes home-tab-fade { from { opacity: .65; } to { opacity: 1; } }
+@keyframes poll-panel-in { from { opacity: .65; } to { opacity: 1; } }
 .home-back-to-top { position: absolute; z-index: 4; right: 22px; bottom: calc(112px + env(safe-area-inset-bottom)); width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 50%; background: #f5edff; box-shadow: 0 4px 14px #7c3aed33; cursor: pointer; }
 .home-back-to-top .app-icon { filter: invert(24%) sepia(75%) saturate(3926%) hue-rotate(256deg) brightness(94%) contrast(98%); }
 .home-back-to-top:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }

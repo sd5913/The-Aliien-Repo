@@ -18,6 +18,7 @@ import { setPollVisibility } from "../services/polls";
 
 const filters = { all: "poll.all", active: "poll.open", ended: "poll.closed" } as const;
 type Filter = keyof typeof filters;
+const filterTabs = Object.keys(filters) as Filter[];
 const ACTION_WIDTH = 192;
 
 function MyPollCard({
@@ -198,6 +199,7 @@ function MyPollCard({
 export function MyPollsSection({ showCreateButton = true, personalPageStyle = false }: { showCreateButton?: boolean; personalPageStyle?: boolean }) {
   const { t } = useLocale();
   const [filter, setFilter] = useState<Filter>("all");
+  const [hasSwitchedFilter, setHasSwitchedFilter] = useState(false);
   const { user: accountUser } = useAccount();
   const participant = useParticipant();
   const identityQuery = accountUser
@@ -276,13 +278,39 @@ export function MyPollsSection({ showCreateButton = true, personalPageStyle = fa
     }
   };
 
+  const selectFilter = (next: Filter) => {
+    if (next === filter) return;
+    setExpandedPollId(null);
+    setHasSwitchedFilter(true);
+    setFilter(next);
+  };
+
   return (
     <section className={personalPageStyle ? "settings-my-polls" : undefined}>
       <div className="page-heading my-heading"><div><span className="eyebrow">{t("poll.collection")}</span><h1>{t("poll.mine")}</h1></div>{showCreateButton && <Link to="/create" className="purple-button create-shortcut">＋ {t("poll.create")}</Link>}</div>
-      <div className="filter-tabs" role="tablist">{(Object.keys(filters) as Filter[]).map((tab) => <button key={tab} role="tab" aria-selected={filter === tab} className={filter === tab ? "active" : ""} onClick={() => { setExpandedPollId(null); setFilter(tab); }}>{t(filters[tab])}</button>)}</div>
+      <div className="filter-tabs my-poll-filter-tabs" data-filter={filter} role="tablist" aria-label={t("poll.mine")}
+        onKeyDown={(event) => {
+          const index = filterTabs.indexOf(filter);
+          const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Home: -index, End: filterTabs.length - 1 - index };
+          const offset = offsets[event.key];
+          if (offset === undefined) return;
+          const next = filterTabs[(index + offset + filterTabs.length) % filterTabs.length];
+          event.preventDefault();
+          selectFilter(next);
+          event.currentTarget.querySelector<HTMLButtonElement>(`#my-polls-tab-${next}`)?.focus({ preventScroll: true });
+        }}>
+        {filterTabs.map((tab) => (
+          <button key={tab} type="button" id={`my-polls-tab-${tab}`} role="tab" aria-selected={filter === tab}
+            aria-controls="my-polls-filter-panel" tabIndex={filter === tab ? 0 : -1}
+            className={filter === tab ? "active" : ""} onClick={() => selectFilter(tab)}>{t(filters[tab])}</button>
+        ))}
+      </div>
+      <div id="my-polls-filter-panel" role="tabpanel" aria-labelledby={`my-polls-tab-${filter}`} aria-busy={loading}
+        className={hasSwitchedFilter && !loading ? "my-poll-filter-panel-enter" : undefined}>
       {loading ? <LoadingState /> : error ? <p className="settings-feedback" role="alert">{t("home.recentLoadFailed")}</p> : visiblePolls.length ? <div className="my-poll-list">{visiblePolls.map((poll) => <MyPollCard key={poll.id} poll={poll} expanded={expandedPollId === poll.id} leaving={leaving?.poll.id === poll.id} onExpand={(next) => setExpandedPollId(next ? poll.id : null)} onDelete={(item) => { setExpandedPollId(null); setDeleting(item); }} onEnd={setEnding} onVisibilityChange={(item, value) => void changeVisibility(item, value)} />)}</div> : <div className="empty-state"><div className="empty-art">☁</div><h3>{ownedPolls.length ? t("poll.emptyFilter") : t("poll.empty")}</h3><p>{t("poll.emptyDetails")}</p>{showCreateButton && <Link to="/create" className="purple-button">＋ {t("poll.create")}</Link>}</div>}
       {hasMore && <div ref={loadMoreRef} className="my-poll-load-more">{loadingMore ? <span className="loading-inline"><LoadingSpinner /><span>{t("poll.moreLoading")}</span></span> : <button type="button" className="button-soft" onClick={() => void loadMore()}>{t("poll.more")}</button>}</div>}
       {syncError && <p className="settings-feedback" role="alert">{t("poll.moreFailed")}</p>}
+      </div>
       {ending && <Modal title={t("poll.endQuestion")} onClose={() => setEnding(null)} actions={<><button className="button-soft" onClick={() => setEnding(null)}>{t("common.cancel")}</button><button className="danger-button" onClick={() => { const selected = ending; setEnding(null); void endPoll(selected); }}>{t("poll.endConfirm")}</button></>}><p>{t("poll.endDetails")}</p></Modal>}
       {deleting && <Modal title={t("poll.deleteQuestion")} onClose={() => setDeleting(null)} actions={<><button className="button-soft" onClick={() => setDeleting(null)}>{t("poll.keep")}</button><button className="danger-button" onClick={confirmDelete}>{t("poll.delete")}</button></>}><p>{t("poll.deleteDetails", { title: deleting.title })}</p></Modal>}
       {toast && <Toast message={t(toast)} onClose={() => setToast("")} />}
