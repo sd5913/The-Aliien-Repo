@@ -4,11 +4,12 @@ import { readDraft, saveDraft, clearDraft, isCreateDraft } from "../utils/drafts
 import { OptionImageInput } from "../components/OptionImageInput";
 import { useAccount } from "../../auth/components/AccountProvider";
 import { AppIcon } from "../../../components/ui/AppIcon";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PageShell } from "../../../components/layout/PageShell";
 import { PurpleButton } from "../../../components/ui/PurpleButton";
 import { LoadingState } from "../../../components/ui/LoadingState";
+import { Toast } from "../../../components/ui/Toast";
 import { usePolls } from "../hooks/usePolls";
 import { isPollOwner, isPollOpen } from "../utils/voting";
 import { accountReturnTo } from "../../auth/utils/navigation";
@@ -24,6 +25,7 @@ export function CreatePollPage() {
   const [params] = useSearchParams();
   const editingId = params.get("id");
   const copyId = params.get("copy");
+  const isNewPoll = !editingId && !copyId;
   const rawReturnTo = (location.state as { returnTo?: unknown } | null)?.returnTo ??
     new URLSearchParams(location.search).get("returnTo");
   const backTo = accountReturnTo(typeof rawReturnTo === "string" ? rawReturnTo : null);
@@ -36,6 +38,9 @@ export function CreatePollPage() {
   const draftKey = `bothpls:draft:create:${user?.id ?? "none"}:${editingId || copyId || "new"}`;
   const [draftReady, setDraftReady] = useState("");
   const [draftNotice, setDraftNotice] = useState<MessageKey | "">("");
+  const dismissRestoredDraft = useCallback(() => {
+    setDraftNotice((current) => current === "poll.restored" ? "" : current);
+  }, []);
   const editingPoll = polls.find((poll) => poll.id === editingId);
   const copySource = polls.find((poll) => poll.id === copyId);
   const canCopy = !copyId || Boolean(copySource && isPollOwner(copySource, user?.id ?? ""));
@@ -64,9 +69,10 @@ export function CreatePollPage() {
     if ((editingId || copyId) && !source) return;
     initialized.current = key;
     const saved = readDraft(draftKey, isCreateDraft);
+    setDraftNotice(saved ? "poll.restored" : "");
     if (saved) {
       setTitle(saved.title); setDescription(saved.description); setOptions(resolveOptionColors(saved.options));
-      setDeadline(saved.deadline); setIsPublic(saved.isPublic ?? (editingId ? Boolean(source?.isPublic) : false)); setNewPollId(saved.pollId); setDraftNotice("poll.restored");
+      setDeadline(saved.deadline); setIsPublic(saved.isPublic ?? (editingId ? Boolean(source?.isPublic) : false)); setNewPollId(saved.pollId);
     } else if (source) {
       setTitle(source.title); setDescription(source.description);
       setOptions(editingId ? source.options : freshOptions(source.options));
@@ -160,6 +166,10 @@ export function CreatePollPage() {
     } finally { setSaving(false); }
   };
 
+  const currentDraftNotice = draftReady === draftKey ? draftNotice : "";
+  const showRestoreToast = isNewPoll && currentDraftNotice === "poll.restored";
+  const submitLabel = editingPoll ? t("poll.saveChanges") : copyId ? t("poll.create") : createTitle;
+
   return (
     <PageShell
       showNavigation={false}
@@ -169,13 +179,14 @@ export function CreatePollPage() {
       footer={
         <div className="create-submit-footer">
           <PurpleButton type="submit" form="create-poll-form" fullWidth disabled={draftReady !== draftKey || saving || uploadCount > 0 || !title.trim() || options.length < 2 || options.length > 5}>
-            {t(saving ? "common.saving" : editingPoll ? "poll.saveChanges" : "poll.create")} <span>↗</span>
+            {saving ? t("common.saving") : submitLabel}
+            {!isNewPoll && <span>↗</span>}
           </PurpleButton>
         </div>
       }
     >
       <form id="create-poll-form" className="create-form" onSubmit={submit}>
-        {draftNotice && <p className="field-hint" role="status">{t(draftNotice)}</p>}
+        {currentDraftNotice && !showRestoreToast && <p className="field-hint" role="status">{t(currentDraftNotice)}</p>}
         <label className="field-label" htmlFor="poll-title">
           {t("poll.title")} <span className="required">*</span>
         </label>
@@ -292,6 +303,7 @@ export function CreatePollPage() {
           </p>
         )}
       </form>
+      {showRestoreToast && <Toast message={t("poll.restored")} onClose={dismissRestoredDraft} />}
     </PageShell>
   );
 }

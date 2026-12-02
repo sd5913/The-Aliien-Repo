@@ -61,10 +61,16 @@ test('owner square card opens results and exposes management and sharing, never 
   await page.getByRole('button', { name: '关闭分享' }).click();
   await square.getByRole('link', { name: '浏览器测试投票' }).click();
   await expect(page).toHaveURL(new RegExp(`/poll/${pollId}/results`));
+  await expect(page.locator('.comments-section').getByRole('heading', { name: /留言/ })).toBeVisible();
+  await expect(page.getByText('发起人可查看全部留言', { exact: true })).toHaveCount(0);
   await expect(page.locator('.result-vote-button')).toHaveCount(0);
   await expect(page.locator('#vote-comment')).toHaveCount(0);
-  await page.getByRole('button', { name: '管理投票' }).click();
+  const manage = page.getByRole('button', { name: '管理投票' });
+  await expect(manage).toHaveCSS('border-top-width', '0px');
+  await manage.click();
   const menu = page.getByRole('dialog', { name: '管理投票' });
+  await expect(menu.locator('.modal-sparkle')).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: '编辑投票', exact: true })).toBeVisible();
   await expect(menu.getByRole('button', { name: '分享投票' })).toBeVisible();
   await expect(menu.getByRole('button', { name: '复制为新投票' })).toHaveCount(0);
   await menu.getByRole('button', { name: '分享投票' }).click();

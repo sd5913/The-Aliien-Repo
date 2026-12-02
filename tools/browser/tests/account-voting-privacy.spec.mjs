@@ -14,7 +14,7 @@ test('new private polls appear in the creator’s personal list and stay out of 
   await page.goto('/create');
   await expect(page.getByRole('checkbox', { name: '公开投票', exact: false })).not.toBeChecked();
   await page.getByLabel('投票标题').fill('仅自己可见的投票');
-  await page.getByRole('button', { name: '建立投票', exact: false }).click();
+  await page.getByRole('button', { name: '发起投票', exact: true }).click();
   const share = page.getByRole('dialog', { name: '把选择分享出去' });
   await expect(share.getByRole('img', { name: /仅自己可见的投票/ })).toBeVisible();
   expect(state.calls.find((call) => call.name === 'save_poll')?.body.p_poll.isPublic).toBe(false);

@@ -4,6 +4,7 @@ import { useLocale } from "../../../i18n/LocaleProvider";
 import type { MessageKey } from "../../../i18n/catalog";
 import { useAccount } from "../../auth/components/AccountProvider";
 import { pollPath, pollReturnTo } from "../utils/navigation";
+import { copyPollLink } from "../utils/share";
 import { useSharePoll } from "../components/ShareProvider";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigationType, useParams, useNavigate } from "react-router-dom";
@@ -18,7 +19,6 @@ import { getVoter, isPollOwner } from "../utils/voting";
 import { Modal } from "../../../components/ui/Modal";
 import { Toast } from "../../../components/ui/Toast";
 import type { PollComment } from "../../../types/poll";
-import { AppIcon } from "../../../components/ui/AppIcon";
 import { LoadingState } from "../../../components/ui/LoadingState";
 
 export function ResultsPage() {
@@ -52,9 +52,8 @@ function PollResults({ id }: { id: string }) {
   );
   const shareResult = async () => {
     if (!poll || !isPollOwner(poll, accountUser?.id ?? "")) return;
-    const url = `${window.location.origin}/poll/${encodeURIComponent(poll.id)}/results`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyPollLink(poll.id, "results");
       setCommentFeedback("results.resultLinkCopied");
     } catch {
       setCommentFeedback("results.resultLinkCopyFailed");
@@ -77,6 +76,7 @@ function PollResults({ id }: { id: string }) {
   const closeButton = (
     <>
     {poll && isPollOwner(poll, accountUser?.id ?? "") && <OwnerPollActions poll={poll} onShare={() => openShare(sourcePoll ?? poll)}
+      onShareResult={shareResult}
       onEnd={() => updatePoll(poll.id, (current) => ({ ...current, status: "closed" }))}
       onDelete={async () => { await removePoll(poll.id); navigate(returnTo, { replace: true }); }} />}
     <Link className="results-close-button" to="/" aria-label={t("results.close")}>
@@ -155,7 +155,7 @@ function PollResults({ id }: { id: string }) {
         <section className="comments-section">
           <div className="section-title-row">
             <div>
-              {allCommentsVisible && <span className="eyebrow">{open ? t("comment.ownerOnly") : t("comment.reasons")}</span>}
+              {!open && <span className="eyebrow">{t("comment.reasons")}</span>}
               <h2>
                 {t(allCommentsVisible ? "comment.heading" : "comment.mine")}{" "}
                 {allCommentsVisible && <span className="heading-count">{t("comment.count", { count: visibleComments.length })}</span>}
@@ -177,7 +177,6 @@ function PollResults({ id }: { id: string }) {
         </Link>
       )}
       {!open && (owner || ownComments.length === 0) && <div className="locked-bottom">{t("results.locked")}</div>}
-      {owner && <button className="result-share-icon" type="button" onClick={() => void shareResult()} aria-label={t("results.shareResult")} title={t("results.shareResult")}><AppIcon name="share" size={24} /></button>}
       </div>
       {deletingComment && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!commentBusy) setDeletingComment(null); }} actions={<>
         <button className="button-soft" disabled={commentBusy} onClick={() => setDeletingComment(null)}>{t("common.cancel")}</button>
