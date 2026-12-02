@@ -815,6 +815,9 @@ h1, h2, h3 { color: var(--deep-purple); }
 .share-close { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid #e7d7fa; border-radius: 50%; font-size: 26px; line-height: 1; background: #fff9; cursor: pointer; }
 .share-ticket-preview { filter: drop-shadow(0 8px 10px #69409c20); min-height: 160px; }
 .share-ticket-preview img { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .share-ticket-preview img { animation: motion-fade-in 180ms ease-out; }
+}
 .share-ticket-preview-ios { -webkit-touch-callout: none; }
 .share-ticket-preview-ios img { pointer-events: none; }
 .share-ticket-preview p { padding: 40px 12px; text-align: center; font-size: 13px; }
