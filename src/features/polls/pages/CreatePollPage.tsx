@@ -54,6 +54,7 @@ export function CreatePollPage() {
     },
   );
   const [error, setError] = useState<MessageKey | "">("");
+  const [addedOptionId, setAddedOptionId] = useState("");
 
   useEffect(() => {
     const key = draftKey;
@@ -207,7 +208,10 @@ export function CreatePollPage() {
         </div>
         <div className="option-editor-list">
           {options.map((option, index) => (
-            <div className="option-editor" key={option.id}>
+            <div className={option.id === addedOptionId ? "option-editor option-editor-added" : "option-editor"} key={option.id}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) setAddedOptionId((current) => current === option.id ? "" : current);
+              }}>
               <OptionImageInput url={option.imageUrl} index={index}
                 onChange={(imageUrl) => setOptions((current) => current.map((item) => item.id === option.id ? { ...item, imageUrl } : item))}
                 onBusy={(busy) => setUploadCount((count) => Math.max(0, count + (busy ? 1 : -1)))} />
@@ -249,12 +253,11 @@ export function CreatePollPage() {
           <button
             className="add-option-button"
             type="button"
-            onClick={() =>
-              setOptions((current) => [
-                ...current,
-                makeOption(current),
-              ])
-            }
+            onClick={() => {
+              const option = makeOption(options);
+              setOptions((current) => [...current, option]);
+              setAddedOptionId(option.id);
+            }}
           >
             <AppIcon name="plus" /> {t("poll.addOption")}
           </button>
