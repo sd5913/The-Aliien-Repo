@@ -175,7 +175,7 @@ export default {
   "poll.description": "Description",
   "poll.descriptionHint": "Give your friends a little context.",
   "poll.options": "Options",
-  "poll.optionalOption": "{letter} · Option (optional)",
+  "poll.optionLabel": "{letter} · Option",
   "poll.blankOptionLetter": "Leave blank to use {letter}",
   "poll.public": "Public poll",
   "poll.publicHelp": "Public polls appear on the Square. Private polls can still be shared by link.",

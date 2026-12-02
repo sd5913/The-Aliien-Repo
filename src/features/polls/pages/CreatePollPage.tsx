@@ -18,6 +18,7 @@ import { freshOptions, makeOption, optionColor, resolveOptionColors } from "../u
 
 export function CreatePollPage() {
   const { t, number } = useLocale();
+  const createTitle = t("poll.createNav");
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
@@ -81,10 +82,10 @@ export function CreatePollPage() {
   }, [draftReady, draftKey, loading, user, newPollId, title, description, deadline, isPublic, options]);
 
   if (loading)
-    return <PageShell showNavigation={false} backTo={backTo} title={t("poll.create")} showHeaderTitle loading><LoadingState /></PageShell>;
+    return <PageShell showNavigation={false} backTo={backTo} title={createTitle} showHeaderTitle loading><LoadingState /></PageShell>;
 
   if (pollsError)
-    return <PageShell showNavigation={false} backTo={backTo} title={t("poll.create")} showHeaderTitle><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;
+    return <PageShell showNavigation={false} backTo={backTo} title={createTitle} showHeaderTitle><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;
 
   if (!canEdit || !canCopy)
     return (
@@ -163,7 +164,7 @@ export function CreatePollPage() {
     <PageShell
       showNavigation={false}
       backTo={backTo}
-      title={editingPoll ? t("poll.edit") : copyId ? t("poll.copy") : t("poll.create")}
+      title={editingPoll ? t("poll.edit") : copyId ? t("poll.copy") : createTitle}
       showHeaderTitle
       footer={
         <div className="create-submit-footer">
@@ -218,7 +219,7 @@ export function CreatePollPage() {
               <div className="option-fields">
                 <span className="option-letter">
                   <span className="option-color-dot" aria-hidden="true" style={{ backgroundColor: optionColor(option, index) }} />
-                  {t("poll.optionalOption", { letter: String.fromCharCode(65 + index) })}
+                  {t("poll.optionLabel", { letter: String.fromCharCode(65 + index) })}
                 </span>
                 <input
                   className="text-input compact-input"
