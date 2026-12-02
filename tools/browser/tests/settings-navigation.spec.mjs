@@ -37,12 +37,29 @@ test('profile editor opened from the profile page returns to the profile page', 
   await expect(page).toHaveURL(/\/settings$/);
 });
 
-test('saving the profile returns to the page the editor was opened from', async ({ page }) => {
+test('the profile editor uses the intended spacing and returns to settings after saving', async ({ page }, testInfo) => {
   await mockApp(page);
   await page.goto('/settings/preferences');
   await page.getByText('个人资料', { exact: true }).click();
-  await expect(page.getByLabel('昵称')).toHaveValue('测试账号');
-  await page.getByLabel('昵称').fill('改过的昵称');
+  const form = page.locator('.profile-form');
+  const nickname = form.getByLabel('昵称');
+  const bio = form.getByLabel('简介');
+  await expect(nickname).toHaveValue('测试账号');
+  await expect(bio).toBeVisible();
+  const fontSizes = (elements, pseudo) => elements.map(element => getComputedStyle(element, pseudo).fontSize);
+  await expect(form.locator('.field-label')).toHaveCount(3);
+  expect(await form.locator('.field-label').evaluateAll(fontSizes)).toEqual(['14px', '14px', '14px']);
+  expect(await form.locator('.optional').evaluateAll(fontSizes)).toEqual(['11px', '11px']);
+  expect(await form.locator('.text-input').evaluateAll(fontSizes)).toEqual(['12px', '12px']);
+  expect(await form.locator('.text-input').evaluateAll(fontSizes, '::placeholder')).toEqual(['12px', '12px']);
+  const avatar = await form.locator('.avatar-picker-row').boundingBox();
+  const nicknameLabel = await form.locator('label[for="edit-profile-nickname"]').boundingBox();
+  const nicknameInput = await nickname.boundingBox();
+  const bioLabel = await form.locator('label[for="edit-profile-bio"]').boundingBox();
+  expect(nicknameLabel.y - (avatar.y + avatar.height)).toBeGreaterThanOrEqual(8);
+  expect(bioLabel.y - (nicknameInput.y + nicknameInput.height)).toBeGreaterThanOrEqual(8);
+  await page.screenshot({ path: testInfo.outputPath('edit-profile.png') });
+  await nickname.fill('改过的昵称');
   await page.getByRole('button', { name: '保存个人资料' }).click();
   await expect(page).toHaveURL(/\/settings\/preferences$/);
 });
