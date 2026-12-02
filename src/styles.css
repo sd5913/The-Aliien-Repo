@@ -249,7 +249,8 @@ h1, h2, h3 { color: var(--deep-purple); }
 .subtle-link { color: #8b5cf6; font-size: 11px; font-weight: 700; padding-bottom: 3px; }
 .poll-card-list, .my-poll-list { display: flex; flex-direction: column; gap: 12px; }
 @media (prefers-reduced-motion: no-preference) {
-  .home-recent:not([hidden]) .poll-card-list > .swipe-card {
+  .home-recent:not([hidden]) .poll-card-list > .swipe-card,
+  .my-poll-list > .swipe-card:not(.swipe-card-leaving) {
     animation: motion-fade-in 180ms ease-out backwards;
     animation-delay: calc(50ms * var(--poll-card-entry-order, 0));
   }

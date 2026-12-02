@@ -7,7 +7,7 @@ import { useSharePoll } from "../components/ShareProvider";
 import { PollOptionPreviews } from "../components/PollOptionPreviews";
 import { AppIcon } from "../../../components/ui/AppIcon";
 import { LoadingState, LoadingSpinner } from "../../../components/ui/LoadingState";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Modal } from "../../../components/ui/Modal";
 import { Toast } from "../../../components/ui/Toast";
@@ -25,6 +25,7 @@ function MyPollCard({
   poll,
   expanded,
   leaving,
+  entryOrder,
   onExpand,
   onDelete,
   onEnd,
@@ -33,6 +34,7 @@ function MyPollCard({
   poll: Poll;
   expanded: boolean;
   leaving: boolean;
+  entryOrder: number;
   onExpand: (expanded: boolean) => void;
   onDelete: (poll: Poll) => void;
   onEnd: (poll: Poll) => void;
@@ -151,6 +153,7 @@ function MyPollCard({
 
   return (
     <div className={`swipe-card${expanded ? " swipe-card-expanded" : ""}${leaving ? " swipe-card-leaving" : ""}`}
+      style={{ "--poll-card-entry-order": entryOrder } as CSSProperties}
       ref={(element) => { if (element) element.inert = leaving; }} aria-hidden={leaving || undefined}>
       <div className="swipe-actions" style={{ clipPath: `inset(0 0 0 calc(100% + ${offset}px))`, transition: dragOffset === null ? undefined : "none" }} aria-label={t("poll.actions")} aria-hidden={!expanded}>
         <button className="swipe-action swipe-edit" disabled={!isPollOpen(poll)} tabIndex={expanded ? 0 : -1} onClick={() => { onExpand(false); navigate(`/create?id=${poll.id}&returnTo=${encodeURIComponent("/settings")}`); }}>
@@ -307,7 +310,7 @@ export function MyPollsSection({ showCreateButton = true, personalPageStyle = fa
       </div>
       <div id="my-polls-filter-panel" role="tabpanel" aria-labelledby={`my-polls-tab-${filter}`} aria-busy={loading}
         className={hasSwitchedFilter && !loading ? "my-poll-filter-panel-enter" : undefined}>
-      {loading ? <LoadingState /> : error ? <p className="settings-feedback" role="alert">{t("home.recentLoadFailed")}</p> : visiblePolls.length ? <div className="my-poll-list">{visiblePolls.map((poll) => <MyPollCard key={poll.id} poll={poll} expanded={expandedPollId === poll.id} leaving={leaving?.poll.id === poll.id} onExpand={(next) => setExpandedPollId(next ? poll.id : null)} onDelete={(item) => { setExpandedPollId(null); setDeleting(item); }} onEnd={setEnding} onVisibilityChange={(item, value) => void changeVisibility(item, value)} />)}</div> : <div className="empty-state"><div className="empty-art">☁</div><h3>{ownedPolls.length ? t("poll.emptyFilter") : t("poll.empty")}</h3><p>{t("poll.emptyDetails")}</p>{showCreateButton && <Link to="/create" className="purple-button">＋ {t("poll.create")}</Link>}</div>}
+      {loading ? <LoadingState /> : error ? <p className="settings-feedback" role="alert">{t("home.recentLoadFailed")}</p> : visiblePolls.length ? <div className="my-poll-list">{visiblePolls.map((poll, index) => <MyPollCard key={poll.id} poll={poll} entryOrder={index} expanded={expandedPollId === poll.id} leaving={leaving?.poll.id === poll.id} onExpand={(next) => setExpandedPollId(next ? poll.id : null)} onDelete={(item) => { setExpandedPollId(null); setDeleting(item); }} onEnd={setEnding} onVisibilityChange={(item, value) => void changeVisibility(item, value)} />)}</div> : <div className="empty-state"><div className="empty-art">☁</div><h3>{ownedPolls.length ? t("poll.emptyFilter") : t("poll.empty")}</h3><p>{t("poll.emptyDetails")}</p>{showCreateButton && <Link to="/create" className="purple-button">＋ {t("poll.create")}</Link>}</div>}
       {hasMore && <div ref={loadMoreRef} className="my-poll-load-more">{loadingMore ? <span className="loading-inline"><LoadingSpinner /><span>{t("poll.moreLoading")}</span></span> : <button type="button" className="button-soft" onClick={() => void loadMore()}>{t("poll.more")}</button>}</div>}
       {syncError && <p className="settings-feedback" role="alert">{t("poll.moreFailed")}</p>}
       </div>
