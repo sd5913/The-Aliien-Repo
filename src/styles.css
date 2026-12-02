@@ -356,6 +356,10 @@ h1, h2, h3 { color: var(--deep-purple); }
 .my-poll-ticket-main { display: block; color: inherit; text-decoration: none; }
 .my-poll-ticket-main h3 { display: -webkit-box; overflow: hidden; margin: 0 0 7px; font-size: 13px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .my-poll-ticket-status, .my-poll-deadline { margin: 0 0 5px; color: #7952a5; font-size: 10px; line-height: 1.35; }
+.my-poll-state[data-closed="true"] { color: #594469; }
+@media (prefers-reduced-motion: no-preference) {
+  .my-poll-state { transition: color 200ms ease-out; }
+}
 .my-poll-deadline { color: #9673b7; overflow-wrap: anywhere; }
 .my-poll-share { position: absolute; z-index: 2; right: -4px; top: 50%; transform: translateY(-50%); display: grid; width: 32px; height: 44px; place-items: center; padding: 5px; border: 0; border-radius: 12px; color: #7c3aed; background: transparent; cursor: pointer; }
 .my-poll-share:hover { background: #ffffff60; }

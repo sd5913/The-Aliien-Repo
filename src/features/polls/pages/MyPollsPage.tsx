@@ -40,6 +40,7 @@ function MyPollCard({
   const { t, locale, votes } = useLocale();
   const { user: accountUser } = useAccount();
   const shareAllowed = canSharePoll(poll, accountUser?.id ?? "");
+  const open = isPollOpen(poll);
   const [dragOffset, setDragOffset] = useState<number | null>(null);
   const gesture = useRef<{
     startX: number;
@@ -180,7 +181,7 @@ function MyPollCard({
             <h3>{poll.title}</h3>
           </Link>
           <p className="my-poll-ticket-status">
-            {isPollOpen(poll) ? t("poll.open") : t("poll.closed")} · {votes(poll.voteCount ?? poll.votes.length)}
+            <span className="my-poll-state" data-closed={!open}>{t(open ? "poll.open" : "poll.closed")}</span> · {votes(poll.voteCount ?? poll.votes.length)}
           </p>
           <p className="my-poll-deadline">{t("poll.deadlineValue", { date: deadline })}</p>
           <p className="my-poll-visibility">{poll.isPublic ? t("poll.visibilityPublic") : t("poll.visibilityPrivate")}</p>
