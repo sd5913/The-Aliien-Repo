@@ -76,7 +76,6 @@ export function SettingsPreferencesPage() {
   const [deleteName, setDeleteName] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [showBrowserPermissions, setShowBrowserPermissions] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [version, setVersion] = useState(packageJson.version);
   const [nativeVersion, setNativeVersion] = useState("");
@@ -143,19 +142,10 @@ export function SettingsPreferencesPage() {
     setFeedback("");
     setUpdatingNotifications(true);
     try {
-      if (isIosApp) {
-        const result = await nativeApp.updateNotifications({ enabled });
-        if (enabled && result?.authorized === false) setFeedback("settings.notificationsSystemOff");
-      } else if (enabled) {
-        if (typeof window.Notification?.requestPermission !== "function") {
-          setFeedback("settings.browserNotificationsUnavailable");
-        } else {
-          const permission = await window.Notification.requestPermission();
-          if (permission !== "granted") setFeedback("settings.browserNotificationsBlocked");
-        }
-      }
+      const result = await nativeApp.updateNotifications({ enabled });
       writeLocalJson(NOTIFICATIONS_ENABLED_KEY, enabled);
       setNotificationsEnabled(enabled);
+      if (enabled && result?.authorized === false) setFeedback("settings.notificationsSystemOff");
     } catch {
       setFeedback("settings.notificationsUpdateFailed");
     } finally {
@@ -165,10 +155,6 @@ export function SettingsPreferencesPage() {
 
   const openPermissions = async () => {
     setFeedback("");
-    if (!isIosApp) {
-      setShowBrowserPermissions(true);
-      return;
-    }
     try {
       await nativeApp.openSettings();
     } catch {
@@ -267,15 +253,19 @@ export function SettingsPreferencesPage() {
             <span className="settings-row-label">{t("app.language")}</span>
             <LanguageSelect />
           </div>
-          <button className="settings-row" type="button" onClick={() => void openPermissions()}>
-            <span className="settings-row-label">{t("settings.permissions")}</span>
-            <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
-          </button>
-          <button className="settings-row" type="button" role="switch" aria-checked={notificationsEnabled}
-            disabled={updatingNotifications} onClick={() => void toggleNotifications()}>
-            <span className="settings-row-label">{t("settings.notificationManagement")}</span>
-            <span className="settings-switch" aria-hidden="true" />
-          </button>
+          {isIosApp && (
+            <>
+              <button className="settings-row" type="button" onClick={() => void openPermissions()}>
+                <span className="settings-row-label">{t("settings.permissions")}</span>
+                <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
+              </button>
+              <button className="settings-row" type="button" role="switch" aria-checked={notificationsEnabled}
+                disabled={updatingNotifications} onClick={() => void toggleNotifications()}>
+                <span className="settings-row-label">{t("settings.notificationManagement")}</span>
+                <span className="settings-switch" aria-hidden="true" />
+              </button>
+            </>
+          )}
         </section>
 
         <section className="settings-group" aria-label={t("settings.about")}>
@@ -283,10 +273,12 @@ export function SettingsPreferencesPage() {
             <span className="settings-row-label">{t("settings.guide")}</span>
             <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
           </Link>
-          <Link className="settings-row" to="/settings/feedback">
-            <span className="settings-row-label">{t("feedback.title")}</span>
-            <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
-          </Link>
+          {isIosApp && (
+            <Link className="settings-row" to="/settings/feedback">
+              <span className="settings-row-label">{t("feedback.title")}</span>
+              <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
+            </Link>
+          )}
           <div className="settings-row settings-row-static">
             <span className="settings-row-label">{t("settings.version")}</span>
             <span className="settings-version">{isIosApp ? nativeVersion || "—" : version}</span>
@@ -310,13 +302,6 @@ export function SettingsPreferencesPage() {
         {feedback && <p className="settings-feedback" role="status">{t(feedback)}</p>}
         {user && <button className="logout-button" type="button" onClick={() => void handleSignOut()} disabled={loggingOut}>{loggingOut ? t("settings.signingOut") : t("settings.logout")}</button>}
       </div>
-      {showBrowserPermissions && (
-        <Modal className="settings-confirmation" title={t("settings.permissions")} showSparkle={false} showCloseButton={false}
-          onClose={() => setShowBrowserPermissions(false)}
-          actions={<button className="button-soft" type="button" onClick={() => setShowBrowserPermissions(false)}>{t("common.close")}</button>}>
-          <p>{t("settings.browserPermissionsHelp")}</p>
-        </Modal>
-      )}
       {confirmClear && <Modal className="settings-confirmation" title={t("settings.clearLocal")} showSparkle={false} showCloseButton={false} onClose={() => setConfirmClear(false)} actions={<><button className="button-soft" type="button" onClick={() => setConfirmClear(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={clearLocalData}>{t("settings.confirm")}</button></>}><p>{t("settings.clearConfirm")}</p></Modal>}
       {confirmDelete && <Modal className="settings-confirmation" title={t("settings.deleteAccount")} showSparkle={false} showCloseButton={false} onClose={() => { setConfirmDelete(false); setDeleteName(""); }} actions={<><button className="button-soft" type="button" onClick={() => setConfirmDelete(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={() => void deleteAccount()}>{t("settings.confirm")}</button></>}><p>{t("settings.deleteConfirm")}</p><input className="text-input" value={deleteName} onChange={(event) => setDeleteName(event.target.value)} placeholder={nickname} /></Modal>}
     </PageShell>

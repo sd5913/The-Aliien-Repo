@@ -24,8 +24,15 @@ async function fill(page) {
 }
 
 for (const accountId of [null, owner]) {
-  test(`${accountId ? 'account' : 'guest'} can submit from settings with no contact or screenshot`, async ({ page }) => {
+  test(`${accountId ? 'account' : 'guest'} can submit from iOS settings with no contact or screenshot`, async ({ page }) => {
     const state = await setup(page, { accountId });
+    await page.addInitScript(() => {
+      window.CapacitorCustomPlatform = { name: 'ios' };
+      window.Capacitor = {
+        PluginHeaders: [{ name: 'AppUtilities', methods: [{ name: 'getVersion', rtype: 'promise' }] }],
+        nativePromise: async () => ({ version: '1.0', build: '2.20.1' }),
+      };
+    });
     await page.goto('/settings/preferences');
     await page.getByRole('link', { name: '问题反馈' }).click();
     await expect(page).toHaveURL(/\/settings\/feedback$/);

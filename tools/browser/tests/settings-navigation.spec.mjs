@@ -5,10 +5,9 @@ test('the usage guide is the first About item and returns to settings', async ({
   await mockApp(page, { accountId: null });
   await page.goto('/settings/preferences');
   const about = page.getByRole('region', { name: '关于', exact: true });
-  await expect(about.locator('.settings-row-label')).toHaveText(['使用说明', '问题反馈', '当前版本', '更新日志']);
+  await expect(about.locator('.settings-row-label')).toHaveText(['使用说明', '当前版本', '更新日志']);
   const guide = about.getByRole('link', { name: '使用说明', exact: true });
   await expect(guide.locator('.settings-chevron .app-icon')).toBeVisible();
-  await expect(about.getByRole('link', { name: '问题反馈', exact: true }).locator('.settings-chevron .app-icon')).toBeVisible();
   await guide.click();
   await expect(page).toHaveURL(/\/settings\/guide$/);
   await page.reload();
