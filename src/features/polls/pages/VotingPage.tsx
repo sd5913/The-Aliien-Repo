@@ -106,6 +106,7 @@ function PollVotingForm({ id }: { id: string }) {
   const letter = (index: number) => String.fromCharCode(65 + index);
   const selectedIndex = poll.options.findIndex((option) => option.id === selectedId);
   const selectedOption = selectedIndex >= 0 ? poll.options[selectedIndex] : undefined;
+  const activeOptionSelected = Boolean(activeOption && selectedId === activeOption.id);
   const commentLocked = !open || Boolean(existingComment && existingComment.id !== editingCommentId);
   const submittedComment = (commentLocked ? existingComment?.text ?? "" : comment).trim();
   const resultsPath = pollPath(poll.id, "results", returnTo);
@@ -238,6 +239,7 @@ function PollVotingForm({ id }: { id: string }) {
       }} />
       <section className="vote-cup-card">
         <audio key={id} ref={pourAudio} src={pourSoundUrl} preload="auto" />
+        {!activeOptionSelected && <p className="vote-cup-selection-status">{t("vote.unselected")}</p>}
         <button className="vote-cup-confirm" disabled={saving || !open || !activeOption} onClick={() => {
           if (!accountUser) {
             const saved = saveDraft("bothpls:draft:vote:pending:" + id, { activeId: activeOption.id, selectedId: activeOption.id, comment });
@@ -254,8 +256,8 @@ function PollVotingForm({ id }: { id: string }) {
             audio.currentTime = 0;
             void audio.play().catch(() => { /* Voting still works if playback is blocked. */ });
           }
-        }} aria-pressed={selectedId === activeOption?.id} aria-label={t("vote.selectAria", { letter: letter(activeIndex), name: activeOption?.name ?? "" })}>
-          {selectedId === activeOption?.id ? t("vote.selected", { letter: letter(activeIndex) }) : t("vote.select", { letter: letter(activeIndex) })}
+        }} aria-pressed={activeOptionSelected} aria-label={t("vote.selectAria", { letter: letter(activeIndex), name: activeOption?.name ?? "" })}>
+          {t(activeOptionSelected ? "vote.selected" : "vote.select", { letter: letter(activeIndex) })}
         </button>
         <div className="vote-cup-choice">
           <svg className="vote-cup-art" viewBox="0 0 260 245" aria-hidden="true">
@@ -275,7 +277,7 @@ function PollVotingForm({ id }: { id: string }) {
               </g>}
             </g>}
           </svg>
-          <span className="vote-cup-label" aria-live="polite">{selectedOption ? t("vote.picked", { letter: letter(selectedIndex) }) : t("vote.select", { letter: letter(activeIndex) })}</span>
+          {selectedOption && <span className="vote-cup-label" aria-live="polite">{t("vote.picked", { letter: letter(selectedIndex) })}</span>}
         </div>
       </section></>}
       <div className="vote-comment-section">

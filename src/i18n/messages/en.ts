@@ -283,6 +283,7 @@ export default {
   "vote.selectAria": "Select option {letter}: {name}",
   "vote.selected": "Selected {letter}",
   "vote.select": "Choose {letter}",
+  "vote.unselected": "Not selected",
   "vote.picked": "Selected {letter}",
   "vote.submitting": "Submitting…",
   "vote.update": "Submit changes",

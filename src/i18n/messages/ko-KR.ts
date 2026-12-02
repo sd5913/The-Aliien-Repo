@@ -283,6 +283,7 @@ export default {
   "vote.selectAria": "선택지 {letter} 선택: {name}",
   "vote.selected": "{letter} 선택됨",
   "vote.select": "{letter} 선택",
+  "vote.unselected": "선택하지 않음",
   "vote.picked": "{letter} 선택됨",
   "vote.submitting": "제출 중…",
   "vote.update": "변경 사항 제출",

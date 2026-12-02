@@ -283,6 +283,7 @@ export default {
   "vote.selectAria": "选择当前选项 {letter}：{name}",
   "vote.selected": "已选择 {letter}",
   "vote.select": "选择 {letter}",
+  "vote.unselected": "未选中",
   "vote.picked": "已选 {letter}",
   "vote.submitting": "提交中…",
   "vote.update": "提交修改",

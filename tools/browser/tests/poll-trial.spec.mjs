@@ -19,7 +19,14 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await expect(page.getByText(draftHint, { exact: true })).toBeVisible();
   await expect(page.getByText(editHint, { exact: true })).toBeVisible();
   await expect(comment).toHaveAccessibleDescription(draftHint);
+  await expect(page.getByText('未选中', { exact: true })).toBeVisible();
+  await expect(choice).toHaveText('选择 A');
+  await expect(choice).toHaveAttribute('aria-pressed', 'false');
+  await expect(choice).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await choice.click();
+  await expect(page.getByText('未选中', { exact: true })).toHaveCount(0);
+  await expect(choice).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(choice).toHaveCSS('border-top-color', 'rgb(124, 58, 237)');
   await comment.fill('试用留言');
   await page.getByRole('button', { name: '提交我的选择' }).click();
   await expect(page).toHaveURL(isResultsPage);
