@@ -311,8 +311,7 @@ function PollVotingForm({ id }: { id: string }) {
         {!commentLocked && <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>}
       </div>
       {!open && <p className="field-hint vote-comment-draft-hint">{t("comment.editClosed")}</p>}
-      {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
-      {open && <p className="vote-cup-note">{t("vote.editable")}</p>}
+      {open && !existingVote && !existingComment && <p className="vote-cup-note">{t("vote.editable")}</p>}
       {commentDeleteMode && <Modal title={t("comment.deleteQuestion")} onClose={() => { if (!saving) setCommentDeleteMode(null); }} actions={<>
         <button type="button" className="button-soft" disabled={saving} onClick={() => setCommentDeleteMode(null)}>{t("common.cancel")}</button>
         <button type="button" className="danger-button" disabled={saving} onClick={() => void confirmCommentDelete()}>{t(saving ? "comment.deleting" : commentDeleteMode === "ballot" ? "vote.deleteAndSubmit" : "comment.delete")}</button>

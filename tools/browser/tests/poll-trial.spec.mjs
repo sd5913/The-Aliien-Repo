@@ -15,7 +15,9 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
 
   await page.goto(votingLink);
   const draftHint = '未提交的留言草稿仅保存在此浏览器。';
+  const editHint = '提交后仍可修改，直至投票结束。';
   await expect(page.getByText(draftHint, { exact: true })).toBeVisible();
+  await expect(page.getByText(editHint, { exact: true })).toBeVisible();
   await expect(comment).toHaveAccessibleDescription(draftHint);
   await choice.click();
   await comment.fill('试用留言');
@@ -33,6 +35,8 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await page.getByRole('link', { name: '修改我的投票' }).click();
   await page.reload();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('你已投票，可在截止前回来修改。', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(editHint, { exact: true })).toHaveCount(0);
   const card = page.getByRole('article', { name: '我的留言' });
   await expect(card.getByText('jelly', { exact: true })).toBeVisible();
   await expect(card.locator('.comment-avatar')).toHaveText('🌷');

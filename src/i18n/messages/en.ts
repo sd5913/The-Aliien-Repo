@@ -291,7 +291,6 @@ export default {
   "vote.leaveComment": "Leave a comment",
   "vote.commentHint": "Tell us what you like about your choice.",
   "vote.commentDraftHint": "Unsubmitted comment drafts are saved only in this browser.",
-  "vote.alreadyVoted": "You've already voted. You can change your vote until the deadline.",
   "vote.deleteAndSubmit": "Delete and submit",
   "vote.deleteDetails": "Your comment will be deleted and your vote will be kept.",
   "results.heading": "Poll results",

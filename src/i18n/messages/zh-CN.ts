@@ -291,7 +291,6 @@ export default {
   "vote.leaveComment": "留个言吧",
   "vote.commentHint": "说说你为甚么喜欢这个选项。",
   "vote.commentDraftHint": "未提交的留言草稿仅保存在此浏览器。",
-  "vote.alreadyVoted": "你已投票，可在截止前回来修改。",
   "vote.deleteAndSubmit": "删除并提交",
   "vote.deleteDetails": "留言将会删除，本次投票的选择仍会保留。",
   "results.heading": "投票结果",
