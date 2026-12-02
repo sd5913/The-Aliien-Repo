@@ -331,6 +331,13 @@ h1, h2, h3 { color: var(--deep-purple); }
   mask-repeat: no-repeat;
 }
 .settings-my-polls .swipe-card { background: transparent; box-shadow: none; }
+.settings-my-polls .swipe-actions, .settings-my-polls .my-poll-card {
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(.2, .85, .25, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-my-polls .swipe-actions, .settings-my-polls .my-poll-card { transition-duration: 0s; }
+}
 .my-poll-thumbnails { display: flex; flex: 0 0 40%; align-items: center; gap: 7px; padding-right: 10px; }
 .my-poll-thumbnails img { width: 54px; height: 66px; flex: 0 1 54px; border-radius: 12px; object-fit: cover; background: linear-gradient(145deg, #fbcfe8, #c4b5fd 55%, #bfdbfe); }
 .poll-preview-bottle { position: relative; flex: 0 1 48px; width: 48px; min-width: 0; aspect-ratio: 2 / 3; }
