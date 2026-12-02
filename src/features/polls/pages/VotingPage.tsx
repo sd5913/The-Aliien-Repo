@@ -206,7 +206,7 @@ function PollVotingForm({ id }: { id: string }) {
     <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser || saving}
       autoFocus={Boolean(existingComment)} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin}
       onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")}
-      aria-labelledby={existingComment ? "vote-own-comment-heading" : undefined}
+      aria-labelledby={existingComment ? "vote-edit-comment-heading" : undefined}
       aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
   );
 
@@ -217,7 +217,7 @@ function PollVotingForm({ id }: { id: string }) {
       title={t("vote.help")}
       footer={open && (
         <footer className="vote-submit-footer">
-          <button type="button" className={`purple-button button-full vote-cup-submit${existingVote ? " is-update" : ""}`} disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
+          <button type="button" className="purple-button button-full vote-cup-submit" disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
             if (!accountUser) redirectGuestToLogin();
             else void submitVote();
           }}>{t(saving ? "vote.submitting" : existingVote ? "vote.update" : "vote.submit")}</button>
@@ -283,21 +283,31 @@ function PollVotingForm({ id }: { id: string }) {
           <>
             <h2 id="vote-own-comment-heading" className="field-label comment-input-label">{t("comment.mine")}</h2>
             <article className={`vote-comment-card${commentLocked ? "" : " is-editing"}`} aria-labelledby="vote-own-comment-heading">
-              <CommentAvatar avatar={participant?.avatar ?? existingComment.voter.avatar} nickname={commentAuthor} />
-              <strong className="vote-comment-author">{commentAuthor}</strong>
-              {publishedDate && <time dateTime={existingComment.createdAt}>{publishedDate}</time>}
-              {commentLocked ? <p className="vote-comment-text">{existingComment.text}</p> : commentInput}
-              <div className="vote-comment-actions">
-                {commentLocked ? (
-                  <>
+              {commentLocked ? (
+                <>
+                  <CommentAvatar avatar={participant?.avatar ?? existingComment.voter.avatar} nickname={commentAuthor} />
+                  <strong className="vote-comment-author">{commentAuthor}</strong>
+                  {publishedDate && <time dateTime={existingComment.createdAt}>{publishedDate}</time>}
+                  <p className="vote-comment-text">{existingComment.text}</p>
+                  <div className="vote-comment-actions">
                     {open && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
                     <button type="button" className="vote-comment-delete" aria-label={t("comment.delete")} disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("common.delete")}</button>
-                  </>
-                ) : (
-                  <button type="button" className="purple-button" disabled={saving || !submittedComment || submittedComment === existingComment.text}
-                    onClick={() => void saveComment()}>{t(saving ? "vote.submitting" : "comment.submit")}</button>
-                )}
-              </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3 id="vote-edit-comment-heading">{t("comment.edit")}</h3>
+                  {commentInput}
+                  <div className="vote-comment-actions">
+                    <button type="button" className="button-soft" disabled={saving} onClick={() => {
+                      setComment(existingComment.text);
+                      setEditingCommentId(null);
+                    }}>{t("common.cancel")}</button>
+                    <button type="button" className="purple-button" disabled={saving || !submittedComment || submittedComment === existingComment.text}
+                      onClick={() => void saveComment()}>{t(saving ? "common.saving" : "common.save")}</button>
+                  </div>
+                </>
+              )}
             </article>
           </>
         ) : !commentLocked && (
