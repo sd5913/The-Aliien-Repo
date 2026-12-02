@@ -77,10 +77,7 @@ export function FeedbackPage() {
           </section>
         ) : (
           <>
-            <div className="feedback-intro">
-              <span className="feedback-hero-icon"><AppIcon name="feedback" size={28} /></span>
-              <div><h2>{t("feedback.intro")}</h2><p>{t("feedback.introBody")}</p></div>
-            </div>
+            <h2 className="feedback-heading">{t("feedback.title")}</h2>
             <form onSubmit={submit} aria-label={t("feedback.title")}>
               <fieldset className="settings-group feedback-fields" disabled={busy}>
                 <legend className="sr-only">{t("feedback.details")}</legend>
@@ -102,8 +99,8 @@ export function FeedbackPage() {
                     </div>
                   ) : null}
                   <label className="feedback-upload" htmlFor="feedback-screenshot">
-                    <AppIcon name="camera" size={22} />
-                    <span>{t(preview ? "feedback.replace" : "feedback.upload")}<small>{t("feedback.imageHint")}</small></span>
+                    <AppIcon name="camera" size={22} inheritColor />
+                    <span className="feedback-upload-copy">{t(preview ? "feedback.replace" : "feedback.upload")}<small>{t("feedback.imageHint")}</small></span>
                     <input id="feedback-screenshot" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="feedback-error" onChange={event => { chooseScreenshot(event.target.files?.[0]); event.target.value = ""; }} />
                   </label>
                 </div>

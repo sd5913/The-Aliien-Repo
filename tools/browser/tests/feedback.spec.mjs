@@ -142,9 +142,40 @@ for (const width of [320, 390]) {
       await setup(page, { accountId: null });
       await page.addInitScript(locale => localStorage.setItem('bothpls:locale', locale), locale);
       await page.goto('/settings/feedback');
-      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: heading, level: 2, exact: true })).toBeVisible();
+      const fields = page.locator('.feedback-fields');
+      await expect(fields).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(fields).toHaveCSS('background-image', 'none');
+      const labels = await fields.locator('.field-label').evaluateAll(items =>
+        items.map(item => getComputedStyle(item).fontSize));
+      expect(labels).toEqual(['14px', '14px', '14px', '14px']);
+      const inputStyles = await fields.locator('.text-input').evaluateAll(items => items.map(item => {
+        const input = getComputedStyle(item);
+        const placeholder = getComputedStyle(item, '::placeholder');
+        return [input.fontSize, input.fontWeight, placeholder.fontSize, placeholder.fontWeight];
+      }));
+      const regular12px = ['12px', '400', '12px', '400'];
+      expect(inputStyles).toEqual([regular12px, regular12px, regular12px]);
+      const uploadIcon = fields.locator('.feedback-upload .app-icon');
+      const uploadCopy = fields.locator('.feedback-upload-copy');
+      const formatHint = uploadCopy.locator('small');
+      const uploadColor = 'rgb(121, 94, 145)';
+      await expect(uploadIcon).toHaveCSS('background-color', uploadColor);
+      await expect(uploadCopy).toHaveCSS('color', uploadColor);
+      await expect(formatHint).toHaveCSS('color', uploadColor);
+      await expect(uploadCopy).toHaveCSS('font-size', '11px');
+      await expect(formatHint).toHaveCSS('font-size', '11px');
+      const icon = await uploadIcon.boundingBox();
+      const copy = await uploadCopy.boundingBox();
+      expect(icon.y + icon.height).toBeLessThan(copy.y);
+      expect(icon.x + icon.width / 2).toBeCloseTo(copy.x + copy.width / 2, 0);
       expect(await page.locator('.page-content').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath('feedback-top.png') });
+      if (width === 390 && locale === 'zh-CN') {
+        await expect(page.locator('.feedback-privacy')).toHaveText('请勿提交密码等敏感信息。');
+        await page.screenshot({ path: testInfo.outputPath('feedback-full.png'), fullPage: true });
+      }
       const button = page.locator('.feedback-submit');
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeVisible();
