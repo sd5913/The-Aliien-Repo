@@ -126,6 +126,27 @@ export function resultShapes(pollId: string, counts: number[]) {
   return shapes;
 }
 
+type ResultShape = ReturnType<typeof makeShape>;
+
+export function morphResultShapes(from: ResultShape[], to: ResultShape[], progress: number) {
+  if (progress <= 0) return from;
+  if (progress >= 1) return to;
+
+  const pairs = to.map((end) => ({ start: from.find((shape) => shape.index === end.index), end }));
+  const disappearing = from.filter((start) => !to.some((shape) => shape.index === start.index));
+  const morph = (shape: ResultShape, start?: ResultShape, end?: ResultShape) => {
+    const center = mix(start?.center ?? shape.center, end?.center ?? shape.center, progress);
+    const points = shape.points.map((point, index) => {
+      const sample = start?.points[Math.floor(index * (start.points.length / shape.points.length))];
+      return mix(sample ?? shape.center, end ? point : shape.center, progress);
+    });
+    const box = bounds(points);
+    return { ...shape, center, points, outlineArea: Math.abs(area(points)), width: box.right - box.left, height: box.bottom - box.top };
+  };
+
+  return [...pairs.map(({ start, end }) => morph(end, start, end)), ...disappearing.map((start) => morph(start, start))];
+}
+
 export type Contact = { focus: Point; origin: Point; radius: number };
 
 // A short hop ends in a squash and a damped rebound. Reciprocal axis

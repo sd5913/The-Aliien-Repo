@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import jellySoundUrl from "../../../assets/audio/jelly-touch.mp3";
 import type { PollOption } from "../../../types/poll";
 import { optionColor } from "../utils/optionColors";
-import { chartSize, flowingOutline, jellyPose, pressPoint, resultShapes } from "../utils/resultShapes";
+import { chartSize, flowingOutline, jellyPose, morphResultShapes, pressPoint, resultShapes } from "../utils/resultShapes";
 import type { Contact, Point } from "../utils/resultShapes";
 
 export function LiquidResults({ pollId, options, counts }: { pollId: string; options: PollOption[]; counts: Map<string, number> }) {
@@ -10,6 +10,14 @@ export function LiquidResults({ pollId, options, counts }: { pollId: string; opt
   const votes = options.map(option => counts.get(option.id) ?? 0);
   const total = votes.reduce((sum, count) => sum + count, 0);
   const weights = votes.join(",");
+  const layout = useRef<{
+    optionKey: string;
+    weights: string;
+    current: ReturnType<typeof resultShapes>;
+    target: ReturnType<typeof resultShapes>;
+    from: ReturnType<typeof resultShapes>;
+    startedAt: number;
+  }>();
   const sound = useRef<{ context: AudioContext; buffer: Promise<AudioBuffer> }>();
 
   const prepareSound = () => {
@@ -52,20 +60,30 @@ export function LiquidResults({ pollId, options, counts }: { pollId: string; opt
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx || !total) return;
+    const optionKey = JSON.stringify([pollId, ...options.map((option) => option.id)]);
+    const previousLayout = layout.current;
+    if (!previousLayout || previousLayout.optionKey !== optionKey || previousLayout.weights !== weights) {
+      const target = resultShapes(pollId, votes);
+      const current = previousLayout?.optionKey === optionKey ? previousLayout.current : target;
+      layout.current = { optionKey, weights, current, target, from: current, startedAt: performance.now() };
+    }
+    const activeLayout = layout.current;
+    if (!canvas || !ctx || !activeLayout) {
+      if (activeLayout) activeLayout.current = activeLayout.target;
+      return;
+    }
     const pixels = Math.round(chartSize * Math.min(window.devicePixelRatio || 1, 2));
     canvas.width = canvas.height = pixels;
     const ratio = pixels / chartSize;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const shapes = resultShapes(pollId, votes);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let paths: { path: Path2D; center: Point; points: Point[] }[] = [];
+    let paths: { path: Path2D; center: Point; points: Point[]; optionIndex: number }[] = [];
     let contact: Contact | undefined;
     let pointerId: number | undefined;
     let pressedIndex = -1;
     let bounce: { index: number; start: number } | undefined;
     let hovering = false;
-    const offsets = shapes.map(shape => shape.points.map(() => ({ x: 0, y: 0 })));
+    const offsets = new Map<number, Point[]>();
     let strength = 0, velocity = 0, holdUntil = 0, frame = 0, previous = 0;
 
     const draw = (time: number) => {
@@ -90,19 +108,28 @@ export function LiquidResults({ pollId, options, counts }: { pollId: string; opt
       }
       ctx.clearRect(0, 0, chartSize, chartSize);
       if (bounce && time - bounce.start > 1800) bounce = undefined;
-      paths = shapes.map((shape, index) => {
-        const pose = !motion.matches && bounce?.index === index
+      if (activeLayout.current !== activeLayout.target) {
+        const progress = motion.matches ? 1 : Math.min(1, Math.max(0, (time - activeLayout.startedAt) / 250));
+        activeLayout.current = morphResultShapes(activeLayout.from, activeLayout.target, 1 - (1 - progress) ** 3);
+      }
+      paths = activeLayout.current.map((shape) => {
+        const pose = !motion.matches && bounce?.index === shape.index
           ? jellyPose(time - bounce.start, shape.height) : { scaleX: 1, scaleY: 1, dy: 0 };
         const project = (p: Point) => ({
           x: shape.center.x + (p.x - shape.center.x) * pose.scaleX,
           y: shape.center.y + (p.y - shape.center.y) * pose.scaleY + pose.dy,
         });
-        const outline = motion.matches ? shape.points : flowingOutline(shape, time);
+        const outline = motion.matches || shape.outlineArea < 1 ? shape.points : flowingOutline(shape, time);
         const follow = motion.matches ? 1 : 1 - Math.exp(-dt / 48);
+        let shapeOffsets = offsets.get(shape.index);
+        if (!shapeOffsets || shapeOffsets.length !== outline.length) {
+          shapeOffsets = outline.map(() => ({ x: 0, y: 0 }));
+          offsets.set(shape.index, shapeOffsets);
+        }
         const points = outline.map((p, i) => {
           const rest = project(p);
           const next = contact ? pressPoint(rest, contact, strength) : rest;
-          const offset = offsets[index][i];
+          const offset = shapeOffsets[i];
           offset.x += (next.x - rest.x - offset.x) * follow;
           offset.y += (next.y - rest.y - offset.y) * follow;
           return { x: rest.x + offset.x, y: rest.y + offset.y };
@@ -114,7 +141,7 @@ export function LiquidResults({ pollId, options, counts }: { pollId: string; opt
         ctx.fillStyle = optionColor(options[shape.index], shape.index);
         ctx.fill(path);
         const center = project(shape.center);
-        if (shape.width > 58 && shape.height > 49) {
+        if (votes[shape.index] && shape.width > 58 && shape.height > 49) {
           ctx.save();
           ctx.clip(path);
           ctx.fillStyle = "#411b65";
@@ -125,7 +152,7 @@ export function LiquidResults({ pollId, options, counts }: { pollId: string; opt
           ctx.fillText(Math.round(votes[shape.index] / total * 100) + "%", center.x, center.y + 18);
           ctx.restore();
         }
-        return { path, center, points };
+        return { path, center, points, optionIndex: shape.index };
       });
       if (!motion.matches || time < holdUntil) frame = requestAnimationFrame(draw);
     };
@@ -138,8 +165,8 @@ export function LiquidResults({ pollId, options, counts }: { pollId: string; opt
       };
     };
     const updateContact = (focus: Point) => {
-      const index = paths.findIndex(({ path }) => ctx.isPointInPath(path, focus.x * ratio, focus.y * ratio));
-      const hit = paths[index];
+      const hit = paths.find(({ path }) => ctx.isPointInPath(path, focus.x * ratio, focus.y * ratio));
+      const index = hit?.optionIndex ?? -1;
       if (hit && index !== pressedIndex) {
         if (pointerId === undefined) prepareSound();
         playSound(pointerId === undefined);
