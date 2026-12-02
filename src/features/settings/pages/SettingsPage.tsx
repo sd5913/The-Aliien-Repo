@@ -28,9 +28,8 @@ export function SettingsPage() {
   }, [location.hash]);
 
   return (
-    <PageShell title={t("nav.profile")} showHeaderTitle headerAction={<Link className="settings-nav-button" to="/settings/preferences" aria-label={t("profile.settings")}><AppIcon name="setting" size={23} /></Link>}>
+    <PageShell title={t("nav.profile")} showHeaderTitle headerAction={<Link className="settings-nav-button profile-settings-entry" to="/settings/preferences" aria-label={t("profile.settings")}><AppIcon name="setting" size={23} /></Link>}>
       <section className="settings-profile-intro">
-        <div className="settings-section-heading"></div>
         {auth.loading ? (
           <div className="profile-summary" role="status"><div className="profile-avatar profile-avatar-empty" aria-hidden="true"><AppIcon name="my" size={28} /></div><div className="profile-summary-copy"><span>{t("profile.checking")}</span></div></div>
         ) : user ? (
