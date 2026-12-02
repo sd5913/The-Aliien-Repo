@@ -9,12 +9,12 @@ async function mockSharingBridge(page, value) {
   await page.addInitScript(value => {
     window.CapacitorCustomPlatform = { name: 'ios' };
     const clipboard = window.mockPollClipboard = { value, revision: 1, reads: [], copies: [], saves: [] };
-    const app = window.mockAppUtilities = { settingsOpens: 0, deadlineCalls: [] };
+    const app = window.mockAppUtilities = { settingsOpens: 0, deadlineCalls: [], notificationChanges: [] };
     window.Capacitor = {
       PluginHeaders: [{ name: 'PollSharing', methods: [
         ...['detectLink', 'readLink', 'copyLink', 'saveTicket', 'removeListener'].map(name => ({ name, rtype: 'promise' })),
         { name: 'addListener', rtype: 'callback' },
-      ] }, { name: 'AppUtilities', methods: ['openSettings', 'getVersion', 'pickDeadline']
+      ] }, { name: 'AppUtilities', methods: ['openSettings', 'getVersion', 'pickDeadline', 'updateNotifications']
         .map(name => ({ name, rtype: 'promise' })) }],
       nativeCallback: (_plugin, _method, _options, callback) => {
         clipboard.foreground = callback;
@@ -23,6 +23,11 @@ async function mockSharingBridge(page, value) {
       nativePromise: async (plugin, method, options) => {
         if (plugin === 'AppUtilities') {
           if (method === 'openSettings') { app.settingsOpens++; return; }
+          if (method === 'updateNotifications') {
+            app.notificationChanges.push(options.enabled);
+            if (app.notificationError) throw new Error('Notification update failed');
+            return options.enabled ? { authorized: app.notificationAuthorized ?? true } : {};
+          }
           if (method === 'getVersion') return { version: '1.0', build: '2.20.1' };
           if (method === 'pickDeadline') {
             app.deadlineCalls.push(options);
@@ -90,10 +95,43 @@ test('iOS settings opens the app permission page and shows the installed build n
   await mockApp(page);
   await page.goto('/settings/preferences');
   await expect(page.locator('.settings-version')).toHaveText('1.0 (2.20.1)');
+  const general = page.getByRole('region', { name: '通用', exact: true });
+  await expect(general.locator('.settings-row-label')).toHaveText(['语言', '权限管理', '通知管理']);
   await page.getByRole('button', { name: '权限管理' }).click();
   await expect.poll(() => page.evaluate(() => window.mockAppUtilities.settingsOpens)).toBe(1);
   await page.getByRole('button', { name: '更新日志' }).click();
   await expect(page.getByText('新增系统权限入口', { exact: false })).toBeVisible();
+});
+
+test('the iOS notification switch defaults to on and remembers changes', async ({ page }) => {
+  await mockSharingBridge(page, null);
+  await mockApp(page);
+  await page.goto('/settings/preferences');
+  const notifications = page.getByRole('switch', { name: '通知管理' });
+  const changes = () => page.evaluate(() => window.mockAppUtilities.notificationChanges);
+  await expect(notifications).toBeChecked();
+  await expect(notifications.locator('.settings-switch')).toHaveCSS('background-color', 'rgb(52, 199, 89)');
+  expect(await changes()).toEqual([]);
+
+  await notifications.click();
+  await expect(notifications).not.toBeChecked();
+  expect(await changes()).toEqual([false]);
+  await page.reload();
+  await expect(notifications).not.toBeChecked();
+  expect(await changes()).toEqual([]);
+
+  await page.evaluate(() => { window.mockAppUtilities.notificationError = true; });
+  await notifications.click();
+  await expect(page.getByText('无法更改通知设置，请重试。')).toBeVisible();
+  await expect(notifications).not.toBeChecked();
+  await page.evaluate(() => {
+    window.mockAppUtilities.notificationError = false;
+    window.mockAppUtilities.notificationAuthorized = false;
+  });
+  await notifications.click();
+  await expect(notifications).toBeChecked();
+  await expect(page.getByText('iPhone 的通知权限已关闭，可在权限管理中调整。')).toBeVisible();
+  expect(await changes()).toEqual([true, true]);
 });
 
 test('iOS sends the deadline to the native picker and restores its selection after reload', async ({ page }) => {

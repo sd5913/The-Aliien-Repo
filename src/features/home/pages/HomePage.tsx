@@ -225,7 +225,7 @@ export function HomePage() {
         aria-haspopup="dialog"
         onClick={() => setLanguageOpen(true)}
       >
-        <AppIcon name="globe" size={23} />
+        <AppIcon name="language" size={23} inheritColor />
       </button>
     }>
       {!accountLoading && !accountUser && bannerVisible && !bannerDismissed && (

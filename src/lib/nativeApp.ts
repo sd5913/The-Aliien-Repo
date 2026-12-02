@@ -2,6 +2,7 @@ import { registerPlugin } from "@capacitor/core";
 
 export const nativeApp = registerPlugin<{
   openSettings(): Promise<void>;
+  updateNotifications(options: { enabled: boolean }): Promise<{ authorized?: boolean }>;
   getVersion(): Promise<{ version: string; build: string }>;
   pickDeadline(options: {
     value?: number;

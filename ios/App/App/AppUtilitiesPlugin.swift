@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import UserNotifications
 
 @objc(AppUtilitiesPlugin)
 final class AppUtilitiesPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -7,6 +8,7 @@ final class AppUtilitiesPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "AppUtilities"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "updateNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getVersion", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickDeadline", returnType: CAPPluginReturnPromise)
     ]
@@ -20,6 +22,28 @@ final class AppUtilitiesPlugin: CAPPlugin, CAPBridgedPlugin {
             UIApplication.shared.open(url, options: [:]) { opened in
                 if opened { call.resolve() } else { call.reject("Could not open app settings") }
             }
+        }
+    }
+
+    @objc func updateNotifications(_ call: CAPPluginCall) {
+        guard let enabled = call.getBool("enabled") else {
+            call.reject("Notification preference is missing")
+            return
+        }
+
+        let center = UNUserNotificationCenter.current()
+        guard enabled else {
+            center.removeAllPendingNotificationRequests()
+            call.resolve()
+            return
+        }
+
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { authorized, error in
+            if error != nil {
+                call.reject("Could not request notification authorization")
+                return
+            }
+            call.resolve(["authorized": authorized])
         }
     }
 

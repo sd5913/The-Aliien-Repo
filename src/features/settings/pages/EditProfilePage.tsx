@@ -123,7 +123,7 @@ export function EditProfilePage() {
   };
 
   return (
-    <PageShell title={t("profile.edit")} showHeaderTitle backTo={exitTo} showNavigation={false}>
+    <PageShell className="settings-shell" title={t("profile.edit")} showHeaderTitle backTo={exitTo} showNavigation={false}>
       <form className="settings-card profile-form" onSubmit={submit}>
         <label className="field-label">{t("guest.avatar")}</label>
         <div className="avatar-picker-row">

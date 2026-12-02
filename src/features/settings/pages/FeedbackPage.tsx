@@ -66,7 +66,7 @@ export function FeedbackPage() {
   };
 
   return (
-    <PageShell title={t("feedback.title")} showHeaderTitle backTo="/settings/preferences" showNavigation={false}>
+    <PageShell className="settings-shell" title={t("feedback.title")} showHeaderTitle backTo="/settings/preferences" showNavigation={false}>
       <div className="settings-v2 feedback-page">
         {submitted ? (
           <section className="settings-group feedback-success" role="status">
