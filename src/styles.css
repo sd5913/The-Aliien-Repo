@@ -130,7 +130,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .management-share-page-link { margin-top: 12px; }
 .create-submit-footer, .vote-submit-footer { position: relative; z-index: 4; flex: 0 0 auto; padding: 10px 22px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, #f3edfbdd, #f3edfb); }
 .bottom-nav {
-  --nav-highlight-inset: 4px;
+  --nav-highlight-inset: 8px;
   --nav-highlight-travel: calc(200% + 4 * var(--nav-highlight-inset));
   position: absolute;
   z-index: 5;
