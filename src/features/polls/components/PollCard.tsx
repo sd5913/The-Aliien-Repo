@@ -191,7 +191,7 @@ export function PollCard({
           )}
           <p className="my-poll-ticket-status">{t(isPollOpen(poll) ? "poll.open" : "poll.closed")} · {surface === "square" ? t("poll.squareParticipants", { count: poll.voteCount ?? poll.votes.length }) : votes(poll.voteCount ?? poll.votes.length)}</p>
           <p className="my-poll-deadline">{t("poll.deadlineValue", { date: deadline })}</p>
-          <PollTranslationControl translation={translation} showArrow={false} />
+          <PollTranslationControl translation={translation} />
           {interactive && shareAllowed && <button className="my-poll-share" onClick={share} aria-label={t("poll.share")}>
             <AppIcon name="share" size={20} />
           </button>}

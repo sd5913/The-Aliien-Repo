@@ -248,7 +248,7 @@ export function HomePage() {
           </button>
           <p>{t("home.authForGuest")}</p>
           <Link to="/auth" className="home-auth-banner-link">
-            {t("auth.loginRegister")} <span aria-hidden="true">↗</span>
+            {t("auth.loginRegister")}
           </Link>
         </aside>
       )}
@@ -265,11 +265,11 @@ export function HomePage() {
         </Link>
         {accountUser ? (
           <Link to="/settings" className="auth-quick-link">
-            {t("home.profile")} <AppIcon name="chevronRight" size={15} />
+            {t("home.profile")}
           </Link>
         ) : (
           <Link to="/auth" className="auth-quick-link">
-            {t("auth.loginRegister")} <AppIcon name="chevronRight" size={15} />
+            {t("auth.loginRegister")}
           </Link>
         )}
       </section>
@@ -522,7 +522,7 @@ export function HomePage() {
             scrollToPollList(pollListStartRef.current, reduceMotion ? "instant" : "smooth");
           }}
         >
-          <AppIcon name="chevronUp" size={22} />
+          <AppIcon name="chevronUp" size={22} inheritColor />
         </button>
       )}
       {ending && (

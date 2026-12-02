@@ -9,9 +9,10 @@ final class PollSharingPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "detectLink", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readLink", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copyLink", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTicket", returnType: CAPPluginReturnPromise)
     ]
+    private var copiedRevision: Int?
 
     override func load() {
         NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate(_:)),
@@ -26,6 +27,10 @@ final class PollSharingPlugin: CAPPlugin, CAPBridgedPlugin {
         Task { @MainActor in
             let board = UIPasteboard.general
             let revision = board.changeCount
+            guard revision != self.copiedRevision else {
+                call.resolve(["hasLink": false, "revision": revision])
+                return
+            }
             // The pattern API reveals only whether there is a URL, not its contents.
             let pattern = \UIPasteboard.DetectedValues.probableWebURL
             let detected = (try? await board.detectedPatterns(for: [pattern]))?.contains(pattern) ?? false
@@ -101,35 +106,17 @@ final class PollSharingPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    @objc func share(_ call: CAPPluginCall) {
+    @objc func copyLink(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            guard let presenter = self.bridge?.viewController,
-                  presenter.viewIfLoaded?.window != nil, presenter.presentedViewController == nil else {
-                call.reject("Share sheet is unavailable")
+            guard let link = call.getString("url"), let url = URL(string: link),
+                  url.scheme == "https", url.host != nil, url.user == nil, url.password == nil else {
+                call.reject("No valid poll link")
                 return
             }
-
-            let item: Any
-            if let png = call.getString("png"), let data = Data(base64Encoded: png), let image = UIImage(data: data) {
-                item = image
-            } else if let link = call.getString("url"), let url = URL(string: link), url.scheme == "https" {
-                item = url
-            } else {
-                call.reject("No valid share item")
-                return
-            }
-
-            let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
-            if let popover = sheet.popoverPresentationController {
-                popover.sourceView = presenter.view
-                let bounds = presenter.view.bounds
-                popover.sourceRect = CGRect(x: bounds.midX, y: bounds.midY, width: 1, height: 1)
-                popover.permittedArrowDirections = []
-            }
-            sheet.completionWithItemsHandler = { _, _, _, error in
-                if error != nil { call.reject("Could not share item") } else { call.resolve() }
-            }
-            presenter.present(sheet, animated: true)
+            let board = UIPasteboard.general
+            board.url = url
+            self.copiedRevision = board.changeCount
+            call.resolve()
         }
     }
 }

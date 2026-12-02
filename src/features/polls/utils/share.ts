@@ -2,7 +2,8 @@ import { formatNumber, translate } from "../../../i18n/catalog";
 import type { Locale } from "../../../i18n/locale";
 import type { Poll } from "../../../types/poll";
 import QRCode from "qrcode";
-import { publicAppOrigin } from "../../../lib/platform";
+import { isIosApp, publicAppOrigin } from "../../../lib/platform";
+import { nativePollSharing } from "../services/nativePollSharing";
 import { optionColor } from "./optionColors";
 import logoUrl from "../../../../images/logo.png";
 
@@ -10,6 +11,10 @@ export const pollUrl = (id: string) => `${publicAppOrigin}/poll/${encodeURICompo
 
 export async function copyPollLink(id: string, page: "vote" | "results" = "vote") {
   const value = `${pollUrl(id)}${page === "results" ? "/results" : ""}`;
+  if (isIosApp) {
+    await nativePollSharing.copyLink({ url: value });
+    return;
+  }
   try {
     if (!navigator.clipboard) throw new Error("Clipboard unavailable");
     await navigator.clipboard.writeText(value);

@@ -12,6 +12,8 @@ import { Modal } from "../../../components/ui/Modal";
 import { signInWithApple, signInWithGitHub, signInWithGoogle } from "../../auth/services/auth";
 import { supabase } from "../../../lib/supabase/client";
 import { AppIcon } from "../../../components/ui/AppIcon";
+import { nativeApp } from "../../../lib/nativeApp";
+import { isIosApp } from "../../../lib/platform";
 import packageJson from "../../../../package.json";
 import type { Locale } from "../../../i18n/locale";
 import { profileDraftFromUser } from "../utils/profile";
@@ -75,6 +77,7 @@ export function SettingsPreferencesPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [version, setVersion] = useState(packageJson.version);
+  const [nativeVersion, setNativeVersion] = useState("");
   const [changelogEntries, setChangelogEntries] = useState<ChangelogEntry[] | null>(null);
 
   useEffect(() => {
@@ -87,18 +90,30 @@ export function SettingsPreferencesPage() {
       .then(async (response) => {
         if (!response.ok) throw new Error(`Changelog request failed with status ${response.status}.`);
         const payload: unknown = await response.json();
-        if (!payload || typeof payload !== "object" || !("entries" in payload) || !isChangelogEntries(payload.entries)) {
+        const entries = payload && typeof payload === "object"
+          ? (payload as Record<string, unknown>)[isIosApp ? "iosEntries" : "entries"]
+          : null;
+        if (!isChangelogEntries(entries)) {
           throw new Error("Changelog data is invalid.");
         }
         if (active) {
-          setChangelogEntries(payload.entries);
-          setVersion(payload.entries[0].version);
+          setChangelogEntries(entries);
+          if (!isIosApp) setVersion(entries[0].version);
         }
       })
       .catch((cause: unknown) => {
         console.error("Could not load changelog.", cause);
         if (active) setChangelogEntries(null);
       });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!isIosApp) return;
+    let active = true;
+    void nativeApp.getVersion().then(({ version, build }) => {
+      if (active) setNativeVersion(`${version} (${build})`);
+    }).catch((cause) => console.error("BothPls: could not read the installed iOS version.", cause));
     return () => { active = false; };
   }, []);
 
@@ -124,6 +139,15 @@ export function SettingsPreferencesPage() {
       await Notification.requestPermission();
     } catch (error) {
       console.error("BothPls: notification permission request failed.", error);
+    }
+  };
+
+  const openPermissions = async () => {
+    setFeedback("");
+    try {
+      await nativeApp.openSettings();
+    } catch {
+      setFeedback("settings.permissionsFailed");
     }
   };
 
@@ -183,7 +207,6 @@ export function SettingsPreferencesPage() {
               <button className="settings-row" type="button" onClick={() => navigate("/edit-profile?from=settings")}>
                 <span className="settings-tile"><AppIcon name="person" size={20} /></span>
                 <span className="settings-row-label">{t("settings.profile")}</span>
-                <span className="settings-chevron"><AppIcon name="chevronRight" size={18} /></span>
               </button>
             </div>
           )}
@@ -230,7 +253,12 @@ export function SettingsPreferencesPage() {
             <button className="settings-row" type="button" onClick={() => void requestNotificationPermission()}>
               <span className="settings-tile"><AppIcon name="bell" size={20} /></span>
               <span className="settings-row-label">{t("settings.notifications")}</span>
-              <span className="settings-chevron"><AppIcon name="chevronRight" size={18} /></span>
+            </button>
+          )}
+          {isIosApp && (
+            <button className="settings-row" type="button" onClick={() => void openPermissions()}>
+              <span className="settings-tile"><AppIcon name="setting" size={20} /></span>
+              <span className="settings-row-label">{t("settings.permissions")}</span>
             </button>
           )}
         </section>
@@ -240,12 +268,11 @@ export function SettingsPreferencesPage() {
           <Link className="settings-row" to="/settings/feedback">
             <span className="settings-tile"><AppIcon name="feedback" size={20} /></span>
             <span className="settings-row-label">{t("feedback.title")}</span>
-            <span className="settings-chevron"><AppIcon name="chevronRight" size={18} /></span>
           </Link>
           <div className="settings-row settings-row-static">
             <span className="settings-tile"><AppIcon name="version" size={20} /></span>
             <span className="settings-row-label">{t("settings.version")}</span>
-            <span className="settings-version">{version}</span>
+            <span className="settings-version">{isIosApp ? nativeVersion || "—" : version}</span>
           </div>
           {changelogEntries && <>
             <button className="settings-row" type="button" aria-expanded={changelogOpen} aria-controls="settings-changelog" onClick={() => setChangelogOpen((open) => !open)}>
@@ -255,7 +282,8 @@ export function SettingsPreferencesPage() {
             </button>
             {changelogOpen && <div className="settings-changelog" id="settings-changelog">
               {changelogEntries.map((entry, index) => <div className="settings-changelog-version" key={entry.version}>
-                <strong>{entry.version}</strong>{index === 0 && <span>{t("settings.changelog.latest")}</span>}
+                <strong>{entry.version === "current-ios" ? nativeVersion || t("settings.version") : entry.version}</strong>
+                {index === 0 && <span>{t("settings.changelog.latest")}</span>}
                 <p>{entry.text[locale]}</p>
               </div>)}
             </div>}
