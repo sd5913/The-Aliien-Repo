@@ -1,6 +1,39 @@
 import { test, expect } from '@playwright/test';
 import { mockApp, optionA, pollId } from './fixtures.mjs';
 
+test('long numeric comments wrap inside the results without horizontal scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const state = await mockApp(page, { accountId: '10000000-0000-4000-8000-000000000099' });
+  const digits = '1234567890'.repeat(20);
+  await page.goto(`/poll/${pollId}`);
+  await page.getByRole('button', { name: '选择当前选项 A' }).click();
+  const commentInput = page.locator('#vote-comment');
+  await commentInput.fill(digits);
+  await expect(commentInput).toHaveValue(digits);
+  expect(await commentInput.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0);
+  await page.getByRole('button', { name: '提交我的选择' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/poll/${pollId}/results`);
+  expect(state.comments[0]?.body).toBe(digits);
+
+  const comment = page.locator('.comment-copy').getByText(digits, { exact: true });
+  await expect(comment).toBeVisible();
+  const layout = await comment.evaluate((body) => {
+    const bounds = body.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(body);
+    const lines = [...range.getClientRects()];
+    const main = body.closest('main');
+    return {
+      lineCount: lines.length,
+      allLinesFit: lines.every((line) => line.left >= bounds.left - 1 && line.right <= bounds.right + 1),
+      horizontalOverflow: main.scrollWidth - main.clientWidth,
+    };
+  });
+  expect(layout.lineCount).toBeGreaterThan(1);
+  expect(layout.allLinesFit).toBe(true);
+  expect(layout.horizontalOverflow).toBe(0);
+});
+
 test('a voter can submit, reopen, edit, and clear a comment on a disposable poll', async ({ page }) => {
   const voter = '10000000-0000-4000-8000-000000000099';
   const state = await mockApp(page, { accountId: voter, nickname: 'jelly', avatar: '🌷' });
