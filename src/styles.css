@@ -380,11 +380,16 @@ h1, h2, h3 { color: var(--deep-purple); }
 .voting-meta { display: flex; align-items: center; gap: 9px; color: #9777b5; font-size: 10px; }
 .voting-title h1 { margin: 10px 0 5px; font-size: var(--type-page); line-height: 1.35; }
 .voting-title p, .results-heading p { margin: 0; color: #8969a6; font-size: var(--type-caption); line-height: 1.6; }
-.option-carousel { padding: 10px; border-radius: 25px; border: 1px solid #fff9; background: #ffffffa8; box-shadow: var(--soft-shadow); }
+.option-carousel { padding: 10px; border-radius: 25px; border: 1px solid #fff9; background: #ffffffa8; box-shadow: var(--soft-shadow); touch-action: pan-y pinch-zoom; }
 .carousel-image-wrap { aspect-ratio: 1 / 1; position: relative; overflow: hidden; border-radius: 19px; background: linear-gradient(145deg, #fbcfe8, #c4b5fd 54%, #bfdbfe); }
-.carousel-image-wrap > img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.carousel-image-wrap .carousel-track, .carousel-image-wrap .carousel-slide { height: 100%; }
+.carousel-slide > img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.carousel-track { position: relative; }
+.carousel-slide-preview { position: absolute; top: 0; width: 100%; pointer-events: none; }
+.option-carousel .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .carousel-image-fallback { width: 100%; height: 100%; display: grid; place-items: center; color: #fff; font-size: 48px; }
-.carousel-text-wrap { position: relative; min-height: 320px; display: grid; place-items: center; padding: 38px 64px 26px; border-radius: 19px; background: radial-gradient(ellipse at 50% 30%, #fff9, transparent 65%), linear-gradient(145deg, #fbcfe880, #c4b5fd80 54%, #bfdbfe80); }
+.carousel-text-wrap { position: relative; overflow: hidden; border-radius: 19px; background: radial-gradient(ellipse at 50% 30%, #fff9, transparent 65%), linear-gradient(145deg, #fbcfe880, #c4b5fd80 54%, #bfdbfe80); }
+.carousel-text-wrap .carousel-slide { min-height: 320px; display: grid; place-items: center; padding: 38px 64px 26px; }
 .text-option-bottle { position: relative; width: 100%; max-width: 216px; padding-top: 32px; filter: drop-shadow(0 10px 12px #7c3aed18); }
 .text-option-cap { position: absolute; z-index: 2; top: 0; left: 30%; width: 40%; height: 23px; border: 2px solid #ffffffb3; border-radius: 8px 8px 5px 5px; background: repeating-linear-gradient(90deg, #b59bd5 0 3px, #cdb5e6 3px 6px); }
 .text-option-neck { position: absolute; top: 20px; left: 34%; width: 32%; height: 24px; border: 2px solid #ffffffe6; border-bottom: 0; background: #ffffff59; }
