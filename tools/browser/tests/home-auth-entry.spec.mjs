@@ -31,22 +31,25 @@ test('signed-in account does not see the registration banner', async ({ page }) 
   await expect(page.getByRole('complementary', { name: '注册或登录提示' })).toHaveCount(0);
 });
 
-test('auth opens registration and one email submission sends one login or signup link', async ({ page }) => {
+test('the home registration link opens auth and one submission sends one email code', async ({ page }) => {
   await mockApp(page, { accountId: null });
   let otpRequests = 0;
   await page.route(/\/auth\/v1\/otp(?:\?|$)/, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
     otpRequests++;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, json: {} });
   });
-  await page.goto('/auth');
+  await page.goto('/');
+  await page.locator('.home-auth-banner-link').click();
   await expect(page.getByRole('tab', { name: '注册' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('已有账户？')).toBeVisible();
   await page.getByRole('button', { name: '去登录' }).click();
   await expect(page.getByRole('tab', { name: '登录' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('还没有账户？')).toBeVisible();
   await page.getByRole('button', { name: '去注册' }).click();
+  await page.getByLabel('昵称').fill('测试朋友');
   await page.getByLabel('邮箱').fill('friend@example.com');
-  await page.getByRole('button', { name: '继续使用邮箱' }).click();
-  await expect(page.getByRole('status')).toContainText('登录链接已发送');
+  await page.getByRole('button', { name: '发送验证码' }).click();
+  await expect(page.getByRole('status')).toContainText('验证码已发送');
   expect(otpRequests).toBe(1);
 });
