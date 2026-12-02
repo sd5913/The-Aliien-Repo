@@ -35,6 +35,9 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await page.getByRole('link', { name: '修改我的投票' }).click();
   await page.reload();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice).toHaveText('已选择 A');
+  await expect(updateVote).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(updateVote).toHaveCSS('background-image', 'none');
   await expect(page.getByText('你已投票，可在截止前回来修改。', { exact: true })).toHaveCount(0);
   await expect(page.getByText(editHint, { exact: true })).toHaveCount(0);
   const card = page.getByRole('article', { name: '我的留言' });

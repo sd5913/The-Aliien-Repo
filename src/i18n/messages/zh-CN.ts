@@ -281,7 +281,7 @@ export default {
   "vote.person": "{count} 位朋友参与",
   "vote.closed": "投票已结束，不能提交或修改选择。",
   "vote.selectAria": "选择当前选项 {letter}：{name}",
-  "vote.selected": "✓ 已选择 {letter}",
+  "vote.selected": "已选择 {letter}",
   "vote.select": "选择 {letter}",
   "vote.picked": "已选 {letter}",
   "vote.submitting": "提交中…",

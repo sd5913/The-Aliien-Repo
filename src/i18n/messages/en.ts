@@ -281,7 +281,7 @@ export default {
   "vote.person": "{count} friend voted",
   "vote.closed": "This poll is closed. Votes can no longer be submitted or changed.",
   "vote.selectAria": "Select option {letter}: {name}",
-  "vote.selected": "✓ Selected {letter}",
+  "vote.selected": "Selected {letter}",
   "vote.select": "Choose {letter}",
   "vote.picked": "Selected {letter}",
   "vote.submitting": "Submitting…",

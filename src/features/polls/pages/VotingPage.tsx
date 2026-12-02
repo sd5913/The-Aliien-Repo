@@ -217,7 +217,7 @@ function PollVotingForm({ id }: { id: string }) {
       title={t("vote.help")}
       footer={open && (
         <footer className="vote-submit-footer">
-          <button type="button" className="purple-button button-full vote-cup-submit" disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
+          <button type="button" className={`purple-button button-full vote-cup-submit${existingVote ? " is-update" : ""}`} disabled={saving || !open || (Boolean(accountUser) && !selectedId)} onClick={() => {
             if (!accountUser) redirectGuestToLogin();
             else void submitVote();
           }}>{t(saving ? "vote.submitting" : existingVote ? "vote.update" : "vote.submit")}</button>

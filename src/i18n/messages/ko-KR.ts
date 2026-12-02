@@ -281,7 +281,7 @@ export default {
   "vote.person": "친구 {count}명 참여",
   "vote.closed": "투표가 종료되어 선택을 제출하거나 수정할 수 없어요.",
   "vote.selectAria": "선택지 {letter} 선택: {name}",
-  "vote.selected": "✓ {letter} 선택됨",
+  "vote.selected": "{letter} 선택됨",
   "vote.select": "{letter} 선택",
   "vote.picked": "{letter} 선택됨",
   "vote.submitting": "제출 중…",

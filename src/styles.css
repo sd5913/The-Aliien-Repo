@@ -458,6 +458,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .vote-cup-label { position: absolute; top: 70%; left: 50%; transform: translate(-50%, -50%); max-width: 90%; padding: 7px 17px; border: 1px solid #ffffffa6; border-radius: 999px; background: #ffffffb3; color: var(--deep-purple); font-size: 15px; font-weight: 800; white-space: nowrap; }
 .vote-cup-caption { margin: 8px 0 21px; color: var(--deep-purple); font-size: 13px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 .vote-cup-submit { min-height: 48px; border-radius: 999px; background: linear-gradient(105deg, #7c3aed, #a855f7); font-size: var(--type-body); letter-spacing: 0; }
+.vote-cup-submit.is-update { border: 1px solid #7c3aed; background: transparent; color: #6d28d9; box-shadow: none; }
 .vote-cup-submit:disabled { opacity: .5; cursor: not-allowed; }
 .vote-cup-choice:disabled { cursor: not-allowed; }
 .vote-cup-note { margin: 12px 0 18px; text-align: center; color: #9978ae; font-size: var(--type-caption); }
