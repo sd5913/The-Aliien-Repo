@@ -4,6 +4,20 @@ import { mockApp, pollId, optionA } from './fixtures.mjs';
 const avatarUrl = 'https://cdn.example.invalid/storage/v1/object/public/poll-images/account/avatar-with-a-long-file-name.jpg';
 const brokenUrl = 'https://cdn.example.invalid/missing-avatar.jpg';
 
+test('the saved comment avatar wins over stale account metadata on the vote page', async ({ page }) => {
+  const voter = '10000000-0000-4000-8000-000000000099';
+  const state = await mockApp(page, { accountId: voter, avatar: '🐱' });
+  state.comments = [{ id: 'own-comment', poll_id: pollId, voter_id: voter, nickname: '小明',
+    avatar: '🐰', body: '已有留言', option_id: optionA, created_at: '2026-01-01T00:00:00Z' }];
+
+  await page.goto(`/poll/${pollId}/results`);
+  await expect(page.locator('.comment-row .comment-avatar')).toHaveText('🐰');
+  await page.getByRole('link', { name: '修改我的投票' }).click();
+  await expect(page.locator('.vote-comment-card .comment-avatar')).toHaveText('🐰');
+  await page.reload();
+  await expect(page.locator('.vote-comment-card .comment-avatar')).toHaveText('🐰');
+});
+
 for (const width of [320, 390]) {
   for (const closed of [false, true]) {
     test(`owner sees comment avatars without overlap at ${width}px (${closed ? 'closed' : 'open'})`, async ({ page }) => {

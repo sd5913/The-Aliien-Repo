@@ -3,8 +3,10 @@ create temporary table comment_test_state as select gen_random_uuid() as owner_i
   gen_random_uuid() as poll_id,gen_random_uuid() as option_a,gen_random_uuid() as option_b,
   gen_random_uuid() as participant_a,gen_random_uuid() as participant_b;
 grant select,update on comment_test_state to anon,authenticated;
-insert into auth.users(id,aud,role,email,is_anonymous)
-select id,'authenticated','authenticated',id::text||'@example.invalid',false from comment_test_state s cross join lateral unnest(array[s.owner_id,s.participant_a,s.participant_b]) id;
+insert into auth.users(id,aud,role,email,is_anonymous,raw_user_meta_data)
+select id,'authenticated','authenticated',id::text||'@example.invalid',false,
+  jsonb_build_object('avatar',case when id=s.participant_b then '🐰' else '🐱' end)
+from comment_test_state s cross join lateral unnest(array[s.owner_id,s.participant_a,s.participant_b]) id;
 select set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated')::text,true) from comment_test_state;
 set local role authenticated;
 select public.save_poll(jsonb_build_object('id',poll_id,'title','Comment privacy test','status','open','isPublic',true,'options',
