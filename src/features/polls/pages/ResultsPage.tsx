@@ -86,7 +86,7 @@ function PollResults({ id }: { id: string }) {
   );
 
   if (accountLoading || loading)
-    return <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton}><LoadingState /></PageShell>;
+    return <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton} loading><LoadingState /></PageShell>;
 
   if (error)
     return <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton}><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;

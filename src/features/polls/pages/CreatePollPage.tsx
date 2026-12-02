@@ -81,7 +81,7 @@ export function CreatePollPage() {
   }, [draftReady, draftKey, loading, user, newPollId, title, description, deadline, isPublic, options]);
 
   if (loading)
-    return <PageShell showNavigation={false} backTo={backTo} title={t("poll.create")} showHeaderTitle><LoadingState /></PageShell>;
+    return <PageShell showNavigation={false} backTo={backTo} title={t("poll.create")} showHeaderTitle loading><LoadingState /></PageShell>;
 
   if (pollsError)
     return <PageShell showNavigation={false} backTo={backTo} title={t("poll.create")} showHeaderTitle><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;
