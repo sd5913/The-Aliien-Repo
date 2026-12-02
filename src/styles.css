@@ -160,11 +160,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   width: calc(100% / 3);
   border: 8px solid transparent;
   border-radius: 28px;
-  background: rgb(222 222 224 / 60%) padding-box;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 45%),
-    inset 0 3px 5px rgb(255 255 255 / 80%),
-    inset 0 -4px 8px rgb(105 103 115 / 14%);
+  background: rgb(222 222 224 / 40%) padding-box;
   pointer-events: none;
   transform: translateX(var(--nav-highlight-to));
 }
