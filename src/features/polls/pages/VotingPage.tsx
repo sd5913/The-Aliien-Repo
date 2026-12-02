@@ -94,7 +94,7 @@ function PollVotingForm({ id }: { id: string }) {
     if (!saveDraft(draftKey, { activeId, selectedId, comment })) setDraftNotice("poll.draftUnavailable");
   }, [hydratedKey, draftKey, activeId, selectedId, comment]);
 
-  if (accountLoading || loading) return <PageShell backTo="/" showNavigation={false}><LoadingState /></PageShell>;
+  if (accountLoading || loading) return <PageShell backTo="/" showNavigation={false} loading><LoadingState /></PageShell>;
   if (error) return <PageShell backTo={returnTo} showNavigation={false}><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;
   if (!poll) return <PageShell backTo={returnTo} showNavigation={false}><div className="empty-state"><h2>{t("poll.missing")}</h2><p>{t("poll.missingDetails")}</p><Link className="purple-button" to="/">{t("common.home")}</Link></div></PageShell>;
 
@@ -144,7 +144,7 @@ function PollVotingForm({ id }: { id: string }) {
         return { ...current, votes: [...current.votes.filter((item) => item.voter.id !== voter.id), vote], comments };
       });
       clearDraft(draftKey);
-      navigate(resultsPath, commentOnly ? { state: { commentFeedback: "comment.updated" } } : undefined);
+      navigate(resultsPath, { state: commentOnly ? { commentFeedback: "comment.updated" } : { voteSubmitted: true } });
     } catch (error) {
       console.error("Could not save vote.", error);
       if (isPollClosedError(error)) {

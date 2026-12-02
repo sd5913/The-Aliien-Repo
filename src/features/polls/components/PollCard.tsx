@@ -5,7 +5,7 @@ import { useAccount } from "../../auth/components/AccountProvider";
 import { canSharePoll, isPollOwner } from "../utils/voting";
 import { useSharePoll } from "./ShareProvider";
 import { AppIcon } from "../../../components/ui/AppIcon";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Poll } from "../../../types/poll";
 import { isPollOpen } from "../../../components/ui/StatusPill";
@@ -15,6 +15,7 @@ const ACTION_ITEM_WIDTH = 64;
 
 interface PollCardProps {
   poll: Poll;
+  entryOrder: number;
   to: string;
   interactive?: boolean;
   compact?: boolean;
@@ -28,6 +29,7 @@ interface PollCardProps {
 
 export function PollCard({
   poll,
+  entryOrder,
   to,
   interactive = true,
   compact = false,
@@ -149,7 +151,8 @@ export function PollCard({
   };
 
   return (
-    <div className={`swipe-card${owner && expanded ? " swipe-card-expanded" : ""}`}>
+    <div className={`swipe-card${owner && expanded ? " swipe-card-expanded" : ""}`}
+      style={{ "--poll-card-entry-order": entryOrder } as CSSProperties}>
       {owner && <div className="swipe-actions" style={{ width: actionWidth, clipPath: `inset(0 0 0 calc(100% + ${offset}px))`, transition: dragOffset === null ? undefined : "none" }} aria-label={t("poll.actions")} aria-hidden={!expanded}>
         {isPollOpen(poll) && <button className="swipe-action swipe-edit" tabIndex={expanded ? 0 : -1} onClick={() => { onExpand(false); navigate(`/create?id=${poll.id}&returnTo=${encodeURIComponent(returnTo)}`); }}>
           <AppIcon name="edit" size={20} inheritColor />

@@ -4,7 +4,7 @@ import { languageNames, type Locale } from "../../../i18n/locale";
 import { useAccount } from "../../auth/components/AccountProvider";
 import { AppIcon } from "../../../components/ui/AppIcon";
 import { LoadingState, LoadingSpinner } from "../../../components/ui/LoadingState";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "../../../components/layout/PageShell";
 import { Modal } from "../../../components/ui/Modal";
@@ -88,6 +88,9 @@ export function HomePage() {
   });
   const recent = accountUser ? polls : [];
   const [tab, setTab] = useState<"recent" | "square">("square");
+  const [hasSwitchedTabs, setHasSwitchedTabs] = useState(false);
+  const tabScrollPositions = useRef<Partial<Record<typeof tab, number>>>({});
+  const pendingTabScroll = useRef<number>();
   const [languageOpen, setLanguageOpen] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
@@ -120,15 +123,31 @@ export function HomePage() {
   }, [tab, squarePolls, polls, loading, squareLoading, error, squareError, accountUser?.id]);
 
   function selectTab(next: "recent" | "square") {
+    if (next === tab) return;
     const start = pollListStartRef.current;
-    const tabs = pollTabsRef.current;
-    if (next !== tab && start && tabs && start.getBoundingClientRect().top < tabs.getBoundingClientRect().top) {
-      scrollToPollList(start);
+    const scrollArea = start?.closest("main");
+    if (start && scrollArea) {
+      const offset = scrollArea.getBoundingClientRect().top - start.getBoundingClientRect().top;
+      tabScrollPositions.current[tab] = Math.max(0, offset);
+      if (offset >= 0) pendingTabScroll.current = tabScrollPositions.current[next] ?? 0;
       setShowBackToTop(false);
     }
+    setHasSwitchedTabs(true);
     setTab(next);
     setExpandedPollId(null);
   }
+
+  useLayoutEffect(() => {
+    const offset = pendingTabScroll.current;
+    pendingTabScroll.current = undefined;
+    const start = pollListStartRef.current;
+    const scrollArea = start?.closest("main");
+    if (offset === undefined || !start || !scrollArea) return;
+    scrollArea.scrollTo({
+      top: scrollArea.scrollTop + start.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top + offset,
+      behavior: "instant",
+    });
+  }, [tab]);
 
   useEffect(() => {
     if (accountLoading || accountUser || bannerDismissed) return;
@@ -185,12 +204,13 @@ export function HomePage() {
     }
   };
 
-  const squareCards = squarePolls.map((poll) => {
+  const squareCards = squarePolls.map((poll, index) => {
     const owner = isPollOwner(poll, accountUser?.id ?? "");
     return (
       <PollCard
         key={poll.id}
         poll={poll}
+        entryOrder={index}
         surface="square"
         to={pollPath(poll.id, owner || poll.participatedByCurrentIdentity ? "results" : "vote", "/")}
         returnTo="/"
@@ -300,6 +320,8 @@ export function HomePage() {
       <div
         ref={pollTabsRef}
         className="filter-tabs home-poll-tabs"
+        data-active-tab={tab}
+        data-tab-switched={hasSwitchedTabs}
         role="tablist"
         aria-label={t("home.pollList")}
         onKeyDown={(event) => {
@@ -446,10 +468,11 @@ export function HomePage() {
         ) : recent.length ? (
           <>
             <div className="poll-card-list">
-              {recent.map((poll) => (
+              {recent.map((poll, index) => (
                 <PollCard
                   key={poll.id}
                   poll={poll}
+                  entryOrder={index}
                   to={pollPath(
                     poll.id,
                     isPollOpen(poll) &&

@@ -4,7 +4,7 @@ import ts from "typescript";
 
 const source = readFileSync(new URL("./resultShapes.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ES2020 } }).outputText;
-const { resultShapes, pressPoint, flowingOutline, jellyPose } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
+const { resultShapes, morphResultShapes, pressPoint, flowingOutline, jellyPose } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
 
 function area(points) {
   return points.reduce((sum, p, i) => {
@@ -42,6 +42,18 @@ for (const shape of resultShapes("bounce", [51, 29, 15, 4, 1])) {
   }
 }
 const gap = { focus: { x: 50, y: 50 }, origin: { x: 50, y: 50 }, radius: 78 };
+const before = resultShapes("update", [3, 1, 0]);
+const after = resultShapes("update", [2, 0, 2]);
+assert.equal(morphResultShapes(before, after, 0), before);
+assert.equal(morphResultShapes(before, after, 1), after);
+const inFlight = morphResultShapes(before, after, .5);
+assert.deepEqual(inFlight.map((shape) => shape.index).sort(), [0, 1, 2]);
+for (const [index, rest] of [[1, before], [2, after]]) {
+  const enteringOrLeaving = inFlight.find((shape) => shape.index === index);
+  assert.ok(Math.abs(enteringOrLeaving.outlineArea / rest.find((shape) => shape.index === index).outlineArea - .25) < 1e-10);
+}
+assert.ok(inFlight.every((shape) => flowingOutline(shape, 50).every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))));
+
 assert.ok(pressPoint({ x: 45, y: 50 }, gap, 1).x < 45);
 assert.ok(pressPoint({ x: 55, y: 50 }, gap, 1).x > 55);
 const far = { x: 0, y: 210 };

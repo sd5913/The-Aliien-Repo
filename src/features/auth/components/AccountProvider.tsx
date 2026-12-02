@@ -27,7 +27,7 @@ export function RequireAccount({ children }: { children: ReactNode }) {
   const { t } = useLocale();
   const { user, loading } = useAccount();
   const location = useLocation();
-  if (loading) return <PageShell backTo="/" showNavigation={false}><LoadingState message={t("auth.checking")} /></PageShell>;
+  if (loading) return <PageShell backTo="/" showNavigation={false} loading><LoadingState message={t("auth.checking")} /></PageShell>;
   if (!user) return <Navigate replace to={`/auth?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`} />;
   return <>{children}</>;
 }

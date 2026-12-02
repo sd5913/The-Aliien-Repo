@@ -9,6 +9,7 @@ export function OptionImageInput({ url, index, onChange, onBusy }: {
   const { t } = useLocale();
   const gallery = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const pendingPreview = useRef<string>();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -17,6 +18,7 @@ export function OptionImageInput({ url, index, onChange, onBusy }: {
     setBusy(true); onBusy(true); setError("");
     try {
       const photo = await uploadPollImage(file);
+      pendingPreview.current = photo;
       onChange(photo);
     }
     catch (cause) { setError(cause instanceof ImageUploadError ? t(cause.key, { size: cause.key === "image.originalSize" ? "10 MB" : "5 MB" }) : t("image.uploadFailed")); }
@@ -28,7 +30,13 @@ export function OptionImageInput({ url, index, onChange, onBusy }: {
   return <div className="option-photo-input">
     <div className="option-photo-tile">
       <button className="option-photo-trigger" type="button" disabled={busy} aria-label={t("image.addInfo", { index: index + 1 })} onClick={() => setOpen(true)}>
-        {url ? <img className="option-editor-image" src={url} alt="" /> : <span className="option-editor-image option-photo-empty" aria-hidden="true">＋</span>}
+        {url ? <img key={url} className="option-editor-image" src={url} alt="" onLoad={(event) => {
+          if (pendingPreview.current !== url) return;
+          pendingPreview.current = undefined;
+          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            event.currentTarget.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+          }
+        }} /> : <span className="option-editor-image option-photo-empty" aria-hidden="true">＋</span>}
       </button>
       {url && <button className="option-photo-remove" type="button" aria-label={t("image.removeCurrent")} onClick={() => onChange(undefined)}>×</button>}
     </div>
