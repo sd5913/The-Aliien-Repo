@@ -5,7 +5,7 @@ export const optionB = '30000000-0000-4000-8000-000000000002';
 
 // Browser/API contract tests use synthetic sessions and intercept every external
 // request; they never authenticate or mutate production data.
-export async function mockApp(page, { accountId = owner, closed = false, legacyAccountReads = false, nickname = '测试账号', avatar = '' } = {}) {
+export async function mockApp(page, { accountId = owner, closed = false, legacyAccountReads = false, legacyRecentPolls = false, nickname = '测试账号', avatar = '' } = {}) {
   let user = accountId ? { id: accountId, aud: 'authenticated', role: 'authenticated', email: 'test@example.invalid',
     user_metadata: avatar ? { nickname, avatar } : { nickname }, app_metadata: {}, is_anonymous: false, created_at: '2026-01-01T00:00:00Z' } : null;
   const state = { calls: [], requests: [], polls: [{ id: pollId, title: '浏览器测试投票', description: '测试说明', owner_id: owner,
@@ -45,13 +45,14 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
       state.calls.push({ name, body });
       if (name === 'recent_polls') {
         const voted = new Map((state.votes ?? []).filter(vote => vote.voter_id === accountId).map(vote => [vote.poll_id, vote.created_at]));
-        const rows = state.polls.filter(poll => poll.owner_id === accountId || voted.has(poll.id)).map(poll => ({
+        const isRecent = poll => poll.owner_id === accountId ? legacyRecentPolls : voted.has(poll.id);
+        const activity = poll => legacyRecentPolls
+          ? Math.max(Date.parse(poll.created_at), Date.parse(voted.get(poll.id) ?? poll.created_at))
+          : Date.parse(voted.get(poll.id));
+        const rows = state.polls.filter(isRecent).map(poll => ({
           ...poll, participated_by_current_identity: voted.has(poll.id),
           votes: [{ count: (state.votes ?? []).filter(vote => vote.poll_id === poll.id).length }],
-        })).sort((a, b) => {
-          const activity = poll => Math.max(Date.parse(poll.created_at), Date.parse(voted.get(poll.id) ?? poll.created_at));
-          return activity(b) - activity(a) || b.id.localeCompare(a.id);
-        });
+        })).sort((a, b) => activity(b) - activity(a) || b.id.localeCompare(a.id));
         const offset = body.p_page * 10;
         return reply(rows.slice(offset, offset + 11));
       }

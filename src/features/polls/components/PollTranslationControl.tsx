@@ -2,7 +2,12 @@ import { useLocale } from "../../../i18n/LocaleProvider";
 import { useId, useState } from "react";
 import type { usePollTranslation } from "../hooks/usePollTranslation";
 
-export function PollTranslationControl({ translation }: { translation: ReturnType<typeof usePollTranslation> }) {
+interface PollTranslationControlProps {
+  translation: ReturnType<typeof usePollTranslation>;
+  showArrow?: boolean;
+}
+
+export function PollTranslationControl({ translation, showArrow = true }: PollTranslationControlProps) {
   const { t } = useLocale();
   const [showNotice, setShowNotice] = useState(false);
   const noticeId = useId();
@@ -13,7 +18,7 @@ export function PollTranslationControl({ translation }: { translation: ReturnTyp
       <div className="poll-translation-actions">
         <button type="button" className="poll-translation-toggle" onClick={translation.toggle}>
           {t(translation.original ? "translation.translated" : "translation.showOriginal")}
-          <span aria-hidden="true">↗</span>
+          {showArrow && <span aria-hidden="true">↗</span>}
         </button>
         <button
           type="button"

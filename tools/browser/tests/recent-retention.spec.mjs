@@ -17,7 +17,7 @@ for (const ending of ['manual', 'expired', 'unlisted']) {
     await page.goto('/');
     await openRecent(page);
     await expect(recent(page).locator('.my-poll-card')).toHaveCount(1);
-    await expect(recent(page)).toContainText('我投的');
+    await expect(recent(page).locator('.poll-identity-badges')).toHaveCount(0);
     await expect(recent(page)).toContainText('进行中');
 
     if (ending === 'expired') state.polls[0].closed_at = '2020-01-01T00:00:00Z';
@@ -30,7 +30,7 @@ for (const ending of ['manual', 'expired', 'unlisted']) {
     await openRecent(page);
     await expect(recent(page).locator('.my-poll-card')).toHaveCount(1);
     await expect(recent(page)).toContainText('已结束');
-    await expect(recent(page)).toContainText('我投的');
+    await expect(recent(page).locator('.poll-identity-badges')).toHaveCount(0);
 
     await page.getByRole('tab', { name: '广场', exact: true }).click();
     await expect(page.locator('#home-square-panel .my-poll-card')).toHaveCount(0);

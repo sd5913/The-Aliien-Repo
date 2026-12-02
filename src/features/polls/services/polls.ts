@@ -207,7 +207,10 @@ export async function fetchRecentPolls(accountId?: string, page = 0): Promise<{ 
   if (error) throw error;
   const rows = (data ?? []) as PollRow[];
   return {
-    polls: rows.slice(0, RECENT_POLL_PAGE_SIZE).map(row => ({ ...toCard(row), participatedByCurrentIdentity: row.participated_by_current_identity === true })),
+    // Older deployments still return owned polls. Keep the server's page boundary while filtering them out.
+    polls: rows.slice(0, RECENT_POLL_PAGE_SIZE)
+      .filter(row => row.owner_id !== accountId && row.participated_by_current_identity === true)
+      .map(row => ({ ...toCard(row), participatedByCurrentIdentity: true })),
     hasMore: rows.length > RECENT_POLL_PAGE_SIZE,
   };
 }

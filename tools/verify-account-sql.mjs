@@ -31,6 +31,10 @@ const recentMigration=fs.readdirSync('supabase/migrations').find(f=>f.endsWith('
 await db.exec(fs.readFileSync('supabase/migrations/'+recentMigration,'utf8'));
 const paginationMigration=fs.readdirSync('supabase/migrations').find(f=>f.endsWith('_recent_polls_pagination.sql'));
 await db.exec(fs.readFileSync('supabase/migrations/'+paginationMigration,'utf8'));
+const closedCommentMigration=fs.readdirSync('supabase/migrations').find(f=>f.endsWith('_lock_comment_edits_after_poll_closes.sql'));
+await db.exec(fs.readFileSync('supabase/migrations/'+closedCommentMigration,'utf8'));
+const participatedOnlyMigration=fs.readdirSync('supabase/migrations').find(f=>f.endsWith('_recent_participated_polls_only.sql'));
+await db.exec(fs.readFileSync('supabase/migrations/'+participatedOnlyMigration,'utf8'));
 await db.exec(`do $$ begin
   assert (select count(*) from public.votes where poll_id='90000000-0000-4000-8000-000000000001')=1;
   assert (select count(*) from public.poll_comments where poll_id='90000000-0000-4000-8000-000000000001')=1;

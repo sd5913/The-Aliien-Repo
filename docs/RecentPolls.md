@@ -1,13 +1,13 @@
 # 最近投票的保留规则
 
-已登录用户参与过的投票，在发起者手动结束或到期结束后，仍保留在首页「最近」中，并显示「我投的」和「已结束」。点击进入结果页。非公开投票也按参与记录保留；未参与且非本人创建的投票不进入最近，已删除投票不再显示。
+首页「最近」只显示已登录用户投过票的他人投票，点击卡片进入结果页。手动结束、到期结束和非公开投票仍按参与记录保留，已删除的投票不再显示。本人创建的投票可在个人中心查看。
 
-「最近」按创建或最近参与时间排序，每批 10 条。滚动到列表底部附近时自动追加下一批，切回窗口或网络恢复时刷新已加载的批次。广场仅展示公开且进行中的投票，使用同样的滚动加载方式。
+「最近」按最近投票时间排序，每批 10 条。滚动到列表底部附近时自动追加下一批，切回窗口或网络恢复时刷新已加载的批次。广场仅展示公开且进行中的投票，使用同样的滚动加载方式。
 
-`20261126132851_retain_participated_polls.sql` 移除旧参与记录 RPC 的 5 条上限。`20261126134717_recent_polls_pagination.sql` 新增 `recent_polls(p_page)`：从服务端认证会话读取账号，合并创建和参与记录、去重排序，再按页查询。最多返回 11 条，前端显示 10 条，用额外一条判断下一页；不计算总页数。
+`20261202095116_recent_participated_polls_only.sql` 更新 `recent_polls(p_page)`，从服务端认证会话读取账号，按投票记录查询并在分页前排除本人创建的投票。每批最多返回 11 条，前端用额外一条判断是否还有下一页。
 
-新查询同时覆盖较早创建的投票，解决前端合并时创建记录只取首批的问题。按活动时间、投票 ID 排序；大量并发新增或改票可能使页边界变化，若以后需要在频繁更新时维持浏览快照，可再改为游标分页。广场的参与状态也只查询当前页投票 ID，避免首页加载完整参与历史。
+相同投票时间按投票 ID 排序。广场的参与状态只查询当前页投票 ID。
 
-部署时先应用上述迁移，再部署前端。2026-11-26 已在 BothPls 生产项目应用并核对迁移记录；新的翻页界面需本 PR 合并并部署。`supabase/schema.sql` 已同步。Cloudflare 部署前通过 `tools/check-backend-prerequisites.mjs` 检查反馈表和分页 RPC 是否存在且拒绝匿名读取。
+`supabase/schema.sql` 包含更新后的函数。Cloudflare 部署前通过 `tools/check-backend-prerequisites.mjs` 检查反馈表和分页 RPC。连接旧版 RPC 时，前端会过滤本人创建的投票并保留后续分页入口。
 
-验证：`tools/browser/tests/recent-retention.spec.mjs` 覆盖结束后保留及结果页跳转；`recent-pagination.spec.mjs` 覆盖 25 条创建记录分批追加、已加载批次刷新和失败重试。`supabase/tests/recent_pagination.sql` 检查创建／参与合并去重、每次至多 11 条、较旧投票、结束／非公开投票、账号隔离和非法页码；与原有历史测试一同由 `node tools/verify-account-sql.mjs` 执行（需设置 `PGLITE_MODULE`）。
+`tools/browser/tests/recent-retention.spec.mjs` 验证结束后保留及结果页跳转，`recent-pagination.spec.mjs` 验证分批追加、已加载批次刷新和失败重试。`supabase/tests/recent_pagination.sql` 验证过滤本人创建的投票、分页边界、结束和非公开投票的保留、账号隔离及非法页码。可通过 `node tools/verify-account-sql.mjs` 执行 SQL 测试（需设置 `PGLITE_MODULE`）。

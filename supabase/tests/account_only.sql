@@ -95,7 +95,12 @@ do $$ declare comment_id uuid; begin
   begin perform public.submit_vote('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','','["30000000-0000-4000-8000-000000000001"]'); raise exception 'closed ballot allowed';
   exception when invalid_parameter_value then null; end;
   select id into comment_id from public.own_comments('10000000-0000-4000-8000-000000000002','');
-  perform public.update_comment(comment_id,'10000000-0000-4000-8000-000000000002','','Edited after close');
+  begin
+    perform public.update_comment(comment_id,'10000000-0000-4000-8000-000000000002','','Edited after close');
+    raise exception 'Closed comment edit allowed';
+  exception when invalid_parameter_value then
+    assert sqlerrm='POLL_CLOSED';
+  end;
   perform public.delete_comment(comment_id,'10000000-0000-4000-8000-000000000002','');
   assert (select count(*) from public.own_comments('10000000-0000-4000-8000-000000000002',''))=0;
 end $$;
