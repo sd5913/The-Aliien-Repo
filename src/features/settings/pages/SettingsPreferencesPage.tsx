@@ -230,7 +230,7 @@ export function SettingsPreferencesPage() {
           <div className="settings-block">
             {user ? (
               <button className="settings-row settings-row-danger" type="button" onClick={() => setConfirmDelete(true)}>
-                <span className="settings-tile"><AppIcon name="binAlert" size={20} /></span>
+                <span className="settings-tile"><AppIcon name="bin" size={20} inheritColor /></span>
                 <span className="settings-row-label">{t("settings.deleteAccount")}</span>
               </button>
             ) : (

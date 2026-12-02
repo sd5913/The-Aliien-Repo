@@ -22,9 +22,9 @@ test('new polls render without fetching poll data, while editing reads metadata 
   await expect(page.getByRole('textbox').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: '发起投票', exact: true })).toBeVisible();
   const optionLabels = page.locator('.option-letter');
-  await expect(optionLabels).toHaveText(['A · 选项', 'B · 选项']);
+  await expect(optionLabels).toHaveText(['A 选项', 'B 选项']);
   await page.getByRole('button', { name: '添加选项', exact: true }).click();
-  await expect(optionLabels).toHaveText(['A · 选项', 'B · 选项', 'C · 选项']);
+  await expect(optionLabels).toHaveText(['A 选项', 'B 选项', 'C 选项']);
   await expect(page.getByRole('button', { name: '截止时间 暂不设置' })).toBeVisible();
   await expect(page.locator('label[for="poll-title"]')).toHaveCSS('font-size', '16px');
   await expect(page.locator('#poll-title')).toHaveCSS('font-size', '16px');

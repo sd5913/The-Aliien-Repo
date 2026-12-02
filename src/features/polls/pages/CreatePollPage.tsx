@@ -274,7 +274,8 @@ export function CreatePollPage() {
         <DeadlineField value={deadline} onChange={(value) => { setDeadline(value); setError(""); }} />
         <label className="poll-visibility-choice">
           <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
-          <span>{t("poll.public")}<small>{t("poll.publicHelp")}</small></span>
+          <span>{t("poll.public")}</span>
+          <small>{t("poll.publicHelp")}</small>
         </label>
         {error && (
           <p className="form-error" role="alert">

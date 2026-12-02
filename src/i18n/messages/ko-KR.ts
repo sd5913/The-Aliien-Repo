@@ -172,7 +172,7 @@ export default {
   "poll.description": "설명",
   "poll.descriptionHint": "친구들이 이해할 수 있도록 간단히 설명해 주세요.",
   "poll.options": "선택지",
-  "poll.optionLabel": "{letter} · 선택지 이름",
+  "poll.optionLabel": "{letter} 선택지 이름",
   "poll.blankOptionLetter": "비워 두면 {letter} 사용",
   "poll.public": "공개 투표",
   "poll.publicHelp": "공개하면 광장에 표시돼요. 비공개 투표도 링크로 공유할 수 있어요.",

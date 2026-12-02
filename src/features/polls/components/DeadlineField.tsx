@@ -56,7 +56,7 @@ export function DeadlineField({ value, onChange }: { value: string | null; onCha
       <div className="deadline-row" ref={row}>
         <span className="field-label" id="deadline-label">{t("poll.deadline")}</span>
         <div className="deadline-actions">
-          <button className="text-input deadline-trigger" type="button" disabled={picking}
+          <button className={`text-input deadline-trigger${value ? "" : " deadline-trigger-unset"}`} type="button" disabled={picking}
             aria-labelledby="deadline-label deadline-value" onClick={() => void open()}>
             <span id="deadline-value">{display}</span>
           </button>

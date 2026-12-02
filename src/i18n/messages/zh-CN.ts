@@ -172,7 +172,7 @@ export default {
   "poll.description": "说明",
   "poll.descriptionHint": "补充一点背景，让朋友更了解你的想法。",
   "poll.options": "选项",
-  "poll.optionLabel": "{letter} · 选项",
+  "poll.optionLabel": "{letter} 选项",
   "poll.blankOptionLetter": "留空则使用 {letter}",
   "poll.public": "公开投票",
   "poll.publicHelp": "公开后会显示在广场；不公开时也可通过分享链接邀请朋友参与。",
