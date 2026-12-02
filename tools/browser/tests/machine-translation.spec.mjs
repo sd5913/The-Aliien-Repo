@@ -222,9 +222,11 @@ test('duplicate text and blank descriptions preserve every option', async ({ pag
   state.polls[0].poll_options[1].label = '散步';
   await page.goto(`/poll/${pollId}`);
   await expect(page.locator('.voting-title h1')).toHaveText('Weekend plans');
-  await expect(page.locator('.text-option-content strong')).toHaveText('Take a walk');
+  const activeOption = page.locator('.carousel-slide[aria-hidden="false"] .text-option-content strong');
+  await expect(activeOption).toHaveText('Take a walk');
   await page.locator('.carousel-arrow-next').click();
-  await expect(page.locator('.text-option-content strong')).toHaveText('Take a walk');
+  await expect(page.locator('.carousel-count')).toHaveText('2/2');
+  await expect(activeOption).toHaveText('Take a walk');
   expect(state.translationCalls).toBe(1);
 });
 
