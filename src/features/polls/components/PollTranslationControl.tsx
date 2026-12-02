@@ -4,10 +4,9 @@ import type { usePollTranslation } from "../hooks/usePollTranslation";
 
 interface PollTranslationControlProps {
   translation: ReturnType<typeof usePollTranslation>;
-  showArrow?: boolean;
 }
 
-export function PollTranslationControl({ translation, showArrow = true }: PollTranslationControlProps) {
+export function PollTranslationControl({ translation }: PollTranslationControlProps) {
   const { t } = useLocale();
   const [showNotice, setShowNotice] = useState(false);
   const noticeId = useId();
@@ -18,7 +17,6 @@ export function PollTranslationControl({ translation, showArrow = true }: PollTr
       <div className="poll-translation-actions">
         <button type="button" className="poll-translation-toggle" onClick={translation.toggle}>
           {t(translation.original ? "translation.translated" : "translation.showOriginal")}
-          {showArrow && <span aria-hidden="true">↗</span>}
         </button>
         <button
           type="button"

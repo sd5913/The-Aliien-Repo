@@ -9,6 +9,7 @@ import { usePreviousPath } from "../../app/RouteMotion";
 
 interface PageShellProps {
   children: ReactNode;
+  className?: string;
   title?: string;
   showNavigation?: boolean;
   backTo?: string;
@@ -19,7 +20,7 @@ interface PageShellProps {
   headerAction?: ReactNode;
 }
 
-export function PageShell({ children, title, showNavigation = true, backTo, showHeaderTitle = false, footer, loading = false, headerBadge, headerAction }: PageShellProps) {
+export function PageShell({ children, className, title, showNavigation = true, backTo, showHeaderTitle = false, footer, loading = false, headerBadge, headerAction }: PageShellProps) {
   const { t } = useLocale();
   const { pathname } = useLocation();
   const previousPath = usePreviousPath();
@@ -41,7 +42,7 @@ export function PageShell({ children, title, showNavigation = true, backTo, show
   }, [loading, pathname, previousPath]);
 
   return (
-    <div className={`app-shell${showNavigation ? " has-bottom-nav" : ""}`}>
+    <div className={`app-shell${showNavigation ? " has-bottom-nav" : ""}${className ? ` ${className}` : ""}`}>
       <header className="topbar">
         {backTo && <Link className="back-link" to={backTo} aria-label={t("nav.back")}><AppIcon name="chevronLeft" size={20} /></Link>}
         {showHeaderTitle && title ? (

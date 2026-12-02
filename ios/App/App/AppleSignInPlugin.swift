@@ -6,6 +6,7 @@ final class BothPlsViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(PollSharingPlugin())
+        bridge?.registerPluginInstance(AppUtilitiesPlugin())
     }
 }
 

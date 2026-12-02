@@ -22,12 +22,12 @@ test('new polls render without fetching poll data, while editing reads metadata 
   await expect(page.getByRole('textbox').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: '发起投票', exact: true })).toBeVisible();
   const optionLabels = page.locator('.option-letter');
-  await expect(optionLabels).toHaveText(['A · 选项', 'B · 选项']);
+  await expect(optionLabels).toHaveText(['A 选项', 'B 选项']);
   await page.getByRole('button', { name: '添加选项', exact: true }).click();
-  await expect(optionLabels).toHaveText(['A · 选项', 'B · 选项', 'C · 选项']);
-  const deadline = page.getByRole('combobox', { name: '截止时间', exact: true });
-  await expect(deadline).toHaveValue('none');
-  await expect(deadline.locator('option:checked')).toHaveText('暂不设置');
+  await expect(optionLabels).toHaveText(['A 选项', 'B 选项', 'C 选项']);
+  await expect(page.getByRole('button', { name: '截止时间 暂不设置' })).toBeVisible();
+  await expect(page.locator('label[for="poll-title"]')).toHaveCSS('font-size', '16px');
+  await expect(page.locator('#poll-title')).toHaveCSS('font-size', '16px');
   expect(state.requests).toEqual([]);
 
   await page.goto(`/create?id=${pollId}`);
@@ -37,4 +37,43 @@ test('new polls render without fetching poll data, while editing reads metadata 
     expect(request.path).toBe('/rest/v1/polls');
     expect(new URLSearchParams(request.search).get('id')).toBe(`eq.${pollId}`);
   }
+});
+
+test.describe('deadline selection', () => {
+  test.use({ timezoneId: 'Asia/Shanghai' });
+
+  test('a custom deadline survives a reload and can be cleared while editing', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-02T15:55:00Z'));
+    const state = await mockApp(page);
+    await page.goto('/create');
+    await page.getByLabel('投票标题').fill('跨天截止测试');
+    await page.getByRole('button', { name: '截止时间 暂不设置' }).click();
+    let picker = page.getByRole('dialog', { name: '截止时间' });
+    await picker.getByLabel('日期', { exact: true }).fill('2026-12-02');
+    await picker.getByLabel('时间', { exact: true }).fill('23:50');
+    await expect(picker.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
+    await picker.getByLabel('日期', { exact: true }).fill('2026-12-03');
+    await picker.getByLabel('时间', { exact: true }).fill('00:05');
+    await picker.getByRole('button', { name: '保存', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: /^截止时间 .*00:05/ }).click();
+    picker = page.getByRole('dialog', { name: '截止时间' });
+    await expect(picker.getByLabel('日期', { exact: true })).toHaveValue('2026-12-03');
+    await expect(picker.getByLabel('时间', { exact: true })).toHaveValue('00:05');
+    await picker.getByRole('button', { name: '取消', exact: true }).click();
+    await page.getByRole('button', { name: '发起投票', exact: true }).click();
+    await expect(page).toHaveURL(url => url.searchParams.get('share') === '1');
+    const saved = state.calls.find(({ name }) => name === 'save_poll').body.p_poll;
+    expect(saved.endsAt).toBe('2026-12-02T16:05:00.000Z');
+
+    await page.goto('/create?id=' + saved.id);
+    await page.getByRole('button', { name: /^截止时间 .*00:05/ }).click();
+    await expect(picker.getByLabel('日期', { exact: true })).toHaveValue('2026-12-03');
+    await expect(picker.getByLabel('时间', { exact: true })).toHaveValue('00:05');
+    await picker.getByRole('button', { name: '取消', exact: true }).click();
+    await page.getByRole('button', { name: '暂不设置', exact: true }).click();
+    await page.getByRole('button', { name: '保存修改', exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === '/poll/' + saved.id + '/results');
+    expect(state.calls.filter(({ name }) => name === 'save_poll').at(-1).body.p_poll.endsAt).toBeUndefined();
+  });
 });

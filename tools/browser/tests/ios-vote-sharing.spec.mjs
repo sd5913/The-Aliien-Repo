@@ -8,17 +8,32 @@ const copiedUrl = publicOrigin + pollPath;
 async function mockSharingBridge(page, value) {
   await page.addInitScript(value => {
     window.CapacitorCustomPlatform = { name: 'ios' };
-    const clipboard = window.mockPollClipboard = { value, revision: 1, reads: [], shares: [], saves: [] };
+    const clipboard = window.mockPollClipboard = { value, revision: 1, reads: [], copies: [], saves: [] };
+    const app = window.mockAppUtilities = { settingsOpens: 0, deadlineCalls: [], notificationChanges: [] };
     window.Capacitor = {
       PluginHeaders: [{ name: 'PollSharing', methods: [
-        ...['detectLink', 'readLink', 'share', 'saveTicket', 'removeListener'].map(name => ({ name, rtype: 'promise' })),
+        ...['detectLink', 'readLink', 'copyLink', 'saveTicket', 'removeListener'].map(name => ({ name, rtype: 'promise' })),
         { name: 'addListener', rtype: 'callback' },
-      ] }],
+      ] }, { name: 'AppUtilities', methods: ['openSettings', 'getVersion', 'pickDeadline', 'updateNotifications']
+        .map(name => ({ name, rtype: 'promise' })) }],
       nativeCallback: (_plugin, _method, _options, callback) => {
         clipboard.foreground = callback;
         return Promise.resolve('foreground-listener');
       },
-      nativePromise: async (_plugin, method, options) => {
+      nativePromise: async (plugin, method, options) => {
+        if (plugin === 'AppUtilities') {
+          if (method === 'openSettings') { app.settingsOpens++; return; }
+          if (method === 'updateNotifications') {
+            app.notificationChanges.push(options.enabled);
+            if (app.notificationError) throw new Error('Notification update failed');
+            return options.enabled ? { authorized: app.notificationAuthorized ?? true } : {};
+          }
+          if (method === 'getVersion') return { version: '1.0', build: '2.20.1' };
+          if (method === 'pickDeadline') {
+            app.deadlineCalls.push(options);
+            return { value: app.pickedDeadline };
+          }
+        }
         if (method === 'detectLink') return { hasLink: !!clipboard.value, revision: clipboard.revision };
         if (method === 'readLink') {
           clipboard.reads.push(options.revision);
@@ -30,7 +45,11 @@ async function mockSharingBridge(page, value) {
             };
           });
         }
-        if (method === 'share') clipboard.shares.push(options);
+        if (method === 'copyLink') {
+          clipboard.copies.push(options.url);
+          clipboard.value = options.url;
+          clipboard.revision++;
+        }
         if (method === 'saveTicket') {
           clipboard.saves.push(options);
           return new Promise((resolve, reject) => {
@@ -71,6 +90,67 @@ test('the native paste response controls whether the app opens a link', async ({
   expect(await reads()).toEqual([1, 2]);
 });
 
+test('iOS settings opens the app permission page and shows the installed build number', async ({ page }) => {
+  await mockSharingBridge(page, null);
+  await mockApp(page);
+  await page.goto('/settings/preferences');
+  await expect(page.locator('.settings-version')).toHaveText('1.0 (2.20.1)');
+  const general = page.getByRole('region', { name: '通用', exact: true });
+  await expect(general.locator('.settings-row-label')).toHaveText(['语言', '权限管理', '通知管理']);
+  await page.getByRole('button', { name: '权限管理' }).click();
+  await expect.poll(() => page.evaluate(() => window.mockAppUtilities.settingsOpens)).toBe(1);
+  await page.getByRole('button', { name: '更新日志' }).click();
+  await expect(page.getByText('新增系统权限入口', { exact: false })).toBeVisible();
+});
+
+test('the iOS notification switch defaults to on and remembers changes', async ({ page }) => {
+  await mockSharingBridge(page, null);
+  await mockApp(page);
+  await page.goto('/settings/preferences');
+  const notifications = page.getByRole('switch', { name: '通知管理' });
+  const changes = () => page.evaluate(() => window.mockAppUtilities.notificationChanges);
+  await expect(notifications).toBeChecked();
+  await expect(notifications.locator('.settings-switch')).toHaveCSS('background-color', 'rgb(52, 199, 89)');
+  expect(await changes()).toEqual([]);
+
+  await notifications.click();
+  await expect(notifications).not.toBeChecked();
+  expect(await changes()).toEqual([false]);
+  await page.reload();
+  await expect(notifications).not.toBeChecked();
+  expect(await changes()).toEqual([]);
+
+  await page.evaluate(() => { window.mockAppUtilities.notificationError = true; });
+  await notifications.click();
+  await expect(page.getByText('无法更改通知设置，请重试。')).toBeVisible();
+  await expect(notifications).not.toBeChecked();
+  await page.evaluate(() => {
+    window.mockAppUtilities.notificationError = false;
+    window.mockAppUtilities.notificationAuthorized = false;
+  });
+  await notifications.click();
+  await expect(notifications).toBeChecked();
+  await expect(page.getByText('iPhone 的通知权限已关闭，可在权限管理中调整。')).toBeVisible();
+  expect(await changes()).toEqual([true, true]);
+});
+
+test('iOS sends the deadline to the native picker and restores its selection after reload', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-02T16:30:00Z'));
+  await mockSharingBridge(page, null);
+  await mockApp(page);
+  const picked = Date.parse('2026-12-04T19:05:00Z');
+  await page.goto('/create');
+  await page.evaluate(value => { window.mockAppUtilities.pickedDeadline = value; }, picked);
+  await page.getByRole('button', { name: '截止时间 暂不设置' }).click();
+  await expect(page.getByRole('button', { name: '暂不设置', exact: true })).toBeVisible();
+  await page.reload();
+  await page.locator('.deadline-trigger').click();
+  await expect.poll(() => page.evaluate(() => window.mockAppUtilities.deadlineCalls)).toEqual([
+    expect.objectContaining({ value: picked, title: '截止时间', dateLabel: '日期', timeLabel: '时间' }),
+  ]);
+  await expect(page.getByRole('button', { name: '暂不设置', exact: true })).toBeVisible();
+});
+
 test('outside URLs leave the current page open', async ({ page }) => {
   await mockSharingBridge(page, 'https://untrusted.invalid' + pollPath);
   await mockApp(page, { accountId: null });
@@ -97,16 +177,19 @@ test('a clipboard change during the permission prompt requires a fresh read', as
   await expect(page).toHaveURL(url => url.pathname === pollPath);
 });
 
-test('iOS shares the public link and PNG through the system bridge', async ({ page }) => {
+test('iOS automatically copies a pasteable public link and offers only Save to Photos', async ({ page }) => {
   await mockSharingBridge(page, null);
   await mockApp(page);
   await page.goto(pollPath + '/results');
   await page.getByRole('button', { name: '管理投票' }).click();
   await page.getByRole('button', { name: '分享投票' }).click();
-  await page.getByRole('button', { name: '分享链接' }).click();
-  await page.getByRole('button', { name: '分享票根' }).click();
-  const shares = await page.evaluate(() => window.mockPollClipboard.shares);
-  expect(shares).toEqual([{ url: copiedUrl }, { png: expect.stringMatching(/^iVBORw0KGgo/) }]);
+  const dialog = page.getByRole('dialog', { name: '把选择分享出去' });
+  await expect(dialog.getByText('链接已复制')).toBeVisible();
+  await expect(dialog.locator('.share-dialog-actions button')).toHaveText(['保存到相册']);
+  await expect(dialog.locator('.share-dialog-note')).toHaveCount(0);
+  expect(await page.evaluate(() => window.mockPollClipboard.value)).toBe(copiedUrl);
+  expect(await page.evaluate(() => window.mockPollClipboard.copies)).toEqual([copiedUrl]);
+  expect(await page.evaluate(() => window.mockPollClipboard.saves)).toEqual([]);
   expect(await page.evaluate(() => window.mockPollClipboard.reads)).toEqual([]);
   expect(await page.evaluate(() => window.shareClipboardWrites)).toEqual([]);
 });
@@ -123,7 +206,7 @@ for (const [status, message] of [
     await page.getByRole('button', { name: '管理投票' }).click();
     await page.getByRole('button', { name: '分享投票' }).click();
 
-    await expect(page.getByText('保存票根时，BothPls 需要添加照片的权限。')).toBeVisible();
+    await expect(page.locator('.share-dialog-note')).toHaveCount(0);
     const preview = page.locator('.share-ticket-preview');
     await expect(preview.locator('img')).toHaveCSS('pointer-events', 'none');
     const contextMenuBlocked = await preview.evaluate(element => !element.dispatchEvent(

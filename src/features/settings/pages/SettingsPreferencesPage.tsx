@@ -12,6 +12,9 @@ import { Modal } from "../../../components/ui/Modal";
 import { signInWithApple, signInWithGitHub, signInWithGoogle } from "../../auth/services/auth";
 import { supabase } from "../../../lib/supabase/client";
 import { AppIcon } from "../../../components/ui/AppIcon";
+import { nativeApp } from "../../../lib/nativeApp";
+import { isIosApp } from "../../../lib/platform";
+import { readLocalJson, writeLocalJson } from "../../../lib/storage/localStorage";
 import packageJson from "../../../../package.json";
 import type { Locale } from "../../../i18n/locale";
 import { profileDraftFromUser } from "../utils/profile";
@@ -35,15 +38,16 @@ function isChangelogEntries(value: unknown): value is ChangelogEntry[] {
 
 type ProviderId = "google" | "github" | "apple";
 
-const BINDING_PROVIDERS: { id: ProviderId; label: string; icon: ProviderId }[] = [
-  { id: "google", label: "Google", icon: "google" },
-  { id: "github", label: "GitHub", icon: "github" },
-  { id: "apple", label: "Apple", icon: "apple" },
+const NOTIFICATIONS_ENABLED_KEY = "bothpls:notifications-enabled:v1";
+
+const BINDING_PROVIDERS: { id: ProviderId; label: string }[] = [
+  { id: "google", label: "Google" },
+  { id: "github", label: "GitHub" },
+  { id: "apple", label: "Apple" },
 ];
 
-function ProviderRow({ service, icon, status, bound = false, action, onAction }: {
+function ProviderRow({ service, status, bound = false, action, onAction }: {
   service: string;
-  icon: ProviderId;
   status: string;
   bound?: boolean;
   action?: string;
@@ -51,7 +55,6 @@ function ProviderRow({ service, icon, status, bound = false, action, onAction }:
 }) {
   const content = (
     <>
-      <span className="settings-tile"><AppIcon name={icon} size={20} /></span>
       <span className="settings-row-label">{service}</span>
       <span className={`settings-pill${bound ? " is-bound" : ""}`}>{status}</span>
     </>
@@ -75,7 +78,11 @@ export function SettingsPreferencesPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [version, setVersion] = useState(packageJson.version);
+  const [nativeVersion, setNativeVersion] = useState("");
   const [changelogEntries, setChangelogEntries] = useState<ChangelogEntry[] | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() =>
+    readLocalJson(NOTIFICATIONS_ENABLED_KEY, true, (value): value is boolean => typeof value === "boolean"));
+  const [updatingNotifications, setUpdatingNotifications] = useState(false);
 
   useEffect(() => {
     if (user) setNickname(profileDraftFromUser(user).nickname || settings.nickname);
@@ -87,12 +94,15 @@ export function SettingsPreferencesPage() {
       .then(async (response) => {
         if (!response.ok) throw new Error(`Changelog request failed with status ${response.status}.`);
         const payload: unknown = await response.json();
-        if (!payload || typeof payload !== "object" || !("entries" in payload) || !isChangelogEntries(payload.entries)) {
+        const entries = payload && typeof payload === "object"
+          ? (payload as Record<string, unknown>)[isIosApp ? "iosEntries" : "entries"]
+          : null;
+        if (!isChangelogEntries(entries)) {
           throw new Error("Changelog data is invalid.");
         }
         if (active) {
-          setChangelogEntries(payload.entries);
-          setVersion(payload.entries[0].version);
+          setChangelogEntries(entries);
+          if (!isIosApp) setVersion(entries[0].version);
         }
       })
       .catch((cause: unknown) => {
@@ -102,8 +112,16 @@ export function SettingsPreferencesPage() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!isIosApp) return;
+    let active = true;
+    void nativeApp.getVersion().then(({ version, build }) => {
+      if (active) setNativeVersion(`${version} (${build})`);
+    }).catch((cause) => console.error("BothPls: could not read the installed iOS version.", cause));
+    return () => { active = false; };
+  }, []);
+
   const identities = user?.identities?.map((identity) => identity.provider) ?? [];
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   const bindingStatus = (provider: ProviderId) => {
     if (!user) return t("settings.binding.signedOut");
@@ -118,12 +136,29 @@ export function SettingsPreferencesPage() {
     navigate("/", { replace: true });
   };
 
-  const requestNotificationPermission = async () => {
-    if (!("Notification" in window)) return;
+  const toggleNotifications = async () => {
+    if (updatingNotifications) return;
+    const enabled = !notificationsEnabled;
+    setFeedback("");
+    setUpdatingNotifications(true);
     try {
-      await Notification.requestPermission();
-    } catch (error) {
-      console.error("BothPls: notification permission request failed.", error);
+      const result = await nativeApp.updateNotifications({ enabled });
+      writeLocalJson(NOTIFICATIONS_ENABLED_KEY, enabled);
+      setNotificationsEnabled(enabled);
+      if (enabled && result?.authorized === false) setFeedback("settings.notificationsSystemOff");
+    } catch {
+      setFeedback("settings.notificationsUpdateFailed");
+    } finally {
+      setUpdatingNotifications(false);
+    }
+  };
+
+  const openPermissions = async () => {
+    setFeedback("");
+    try {
+      await nativeApp.openSettings();
+    } catch {
+      setFeedback("settings.permissionsFailed");
     }
   };
 
@@ -174,29 +209,25 @@ export function SettingsPreferencesPage() {
   };
 
   return (
-    <PageShell title={t("settings.title")} showHeaderTitle backTo="/settings" showNavigation={false}>
-      <div className="settings-v2">
-        <section className="settings-group">
-          <h2 className="settings-group-title">{t("settings.account")}</h2>
+    <PageShell className="settings-shell" title={t("settings.title")} showHeaderTitle backTo="/settings" showNavigation={false}>
+      <div className="settings-v2 settings-preferences">
+        <section className="settings-group" aria-label={t("settings.account")}>
           {user && (
             <div className="settings-block">
               <button className="settings-row" type="button" onClick={() => navigate("/edit-profile?from=settings")}>
-                <span className="settings-tile"><AppIcon name="person" size={20} /></span>
                 <span className="settings-row-label">{t("settings.profile")}</span>
-                <span className="settings-chevron"><AppIcon name="chevronRight" size={18} /></span>
+                <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
               </button>
             </div>
           )}
           <div className="settings-block">
             <div className="settings-row settings-row-head">
-              <span className="settings-tile"><AppIcon name="key" size={20} /></span>
               <span className="settings-row-label">{t("settings.binding")}</span>
             </div>
             {BINDING_PROVIDERS.map((provider) => (
               <ProviderRow
                 key={provider.id}
                 service={provider.label}
-                icon={provider.icon}
                 status={bindingStatus(provider.id)}
                 bound={Boolean(user && identities.includes(provider.id))}
                 action={bindingAction}
@@ -207,55 +238,60 @@ export function SettingsPreferencesPage() {
           <div className="settings-block">
             {user ? (
               <button className="settings-row settings-row-danger" type="button" onClick={() => setConfirmDelete(true)}>
-                <span className="settings-tile"><AppIcon name="binAlert" size={20} /></span>
                 <span className="settings-row-label">{t("settings.deleteAccount")}</span>
               </button>
             ) : (
               <button className="settings-row settings-row-danger" type="button" onClick={() => setConfirmClear(true)}>
-                <span className="settings-tile"><AppIcon name="binAlert" size={20} /></span>
                 <span className="settings-row-label">{t("settings.clearLocal")}</span>
               </button>
             )}
           </div>
         </section>
 
-        <section className="settings-group">
-          <h2 className="settings-group-title">{t("settings.general")}</h2>
+        <section className="settings-group" aria-label={t("settings.general")}>
           <div className="settings-row settings-row-select">
-            <span className="settings-tile"><AppIcon name="globe" size={20} /></span>
             <span className="settings-row-label">{t("app.language")}</span>
             <LanguageSelect />
           </div>
-          {isIOS && (
-            <button className="settings-row" type="button" onClick={() => void requestNotificationPermission()}>
-              <span className="settings-tile"><AppIcon name="bell" size={20} /></span>
-              <span className="settings-row-label">{t("settings.notifications")}</span>
-              <span className="settings-chevron"><AppIcon name="chevronRight" size={18} /></span>
-            </button>
+          {isIosApp && (
+            <>
+              <button className="settings-row" type="button" onClick={() => void openPermissions()}>
+                <span className="settings-row-label">{t("settings.permissions")}</span>
+                <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
+              </button>
+              <button className="settings-row" type="button" role="switch" aria-checked={notificationsEnabled}
+                disabled={updatingNotifications} onClick={() => void toggleNotifications()}>
+                <span className="settings-row-label">{t("settings.notificationManagement")}</span>
+                <span className="settings-switch" aria-hidden="true" />
+              </button>
+            </>
           )}
         </section>
 
-        <section className="settings-group">
-          <h2 className="settings-group-title">{t("settings.about")}</h2>
-          <Link className="settings-row" to="/settings/feedback">
-            <span className="settings-tile"><AppIcon name="feedback" size={20} /></span>
-            <span className="settings-row-label">{t("feedback.title")}</span>
-            <span className="settings-chevron"><AppIcon name="chevronRight" size={18} /></span>
+        <section className="settings-group" aria-label={t("settings.about")}>
+          <Link className="settings-row" to="/settings/guide">
+            <span className="settings-row-label">{t("settings.guide")}</span>
+            <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
           </Link>
+          {isIosApp && (
+            <Link className="settings-row" to="/settings/feedback">
+              <span className="settings-row-label">{t("feedback.title")}</span>
+              <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
+            </Link>
+          )}
           <div className="settings-row settings-row-static">
-            <span className="settings-tile"><AppIcon name="version" size={20} /></span>
             <span className="settings-row-label">{t("settings.version")}</span>
-            <span className="settings-version">{version}</span>
+            <span className="settings-version">{isIosApp ? nativeVersion || "—" : version}</span>
           </div>
           {changelogEntries && <>
             <button className="settings-row" type="button" aria-expanded={changelogOpen} aria-controls="settings-changelog" onClick={() => setChangelogOpen((open) => !open)}>
-              <span className="settings-tile"><AppIcon name="changelog" size={20} /></span>
               <span className="settings-row-label">{t("settings.changelog")}</span>
-              <span className="settings-chevron"><AppIcon name={changelogOpen ? "chevronUp" : "chevronDown"} size={18} /></span>
+              <span className="settings-chevron"><AppIcon name={changelogOpen ? "chevronUp" : "chevronDown"} size={18} inheritColor /></span>
             </button>
             {changelogOpen && <div className="settings-changelog" id="settings-changelog">
               {changelogEntries.map((entry, index) => <div className="settings-changelog-version" key={entry.version}>
-                <strong>{entry.version}</strong>{index === 0 && <span>{t("settings.changelog.latest")}</span>}
+                <strong>{entry.version === "current-ios" ? nativeVersion || t("settings.version") : entry.version}</strong>
+                {index === 0 && <span>{t("settings.changelog.latest")}</span>}
                 <p>{entry.text[locale]}</p>
               </div>)}
             </div>}
@@ -266,8 +302,8 @@ export function SettingsPreferencesPage() {
         {feedback && <p className="settings-feedback" role="status">{t(feedback)}</p>}
         {user && <button className="logout-button" type="button" onClick={() => void handleSignOut()} disabled={loggingOut}>{loggingOut ? t("settings.signingOut") : t("settings.logout")}</button>}
       </div>
-      {confirmClear && <Modal title={t("settings.clearLocal")} onClose={() => setConfirmClear(false)} actions={<><button className="button-soft" type="button" onClick={() => setConfirmClear(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={clearLocalData}>{t("settings.confirm")}</button></>}><p>{t("settings.clearConfirm")}</p></Modal>}
-      {confirmDelete && <Modal title={t("settings.deleteAccount")} onClose={() => { setConfirmDelete(false); setDeleteName(""); }} actions={<><button className="button-soft" type="button" onClick={() => setConfirmDelete(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={() => void deleteAccount()}>{t("settings.confirm")}</button></>}><p>{t("settings.deleteConfirm")}</p><input className="text-input" value={deleteName} onChange={(event) => setDeleteName(event.target.value)} placeholder={nickname} /></Modal>}
+      {confirmClear && <Modal className="settings-confirmation" title={t("settings.clearLocal")} showSparkle={false} showCloseButton={false} onClose={() => setConfirmClear(false)} actions={<><button className="button-soft" type="button" onClick={() => setConfirmClear(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={clearLocalData}>{t("settings.confirm")}</button></>}><p>{t("settings.clearConfirm")}</p></Modal>}
+      {confirmDelete && <Modal className="settings-confirmation" title={t("settings.deleteAccount")} showSparkle={false} showCloseButton={false} onClose={() => { setConfirmDelete(false); setDeleteName(""); }} actions={<><button className="button-soft" type="button" onClick={() => setConfirmDelete(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={() => void deleteAccount()}>{t("settings.confirm")}</button></>}><p>{t("settings.deleteConfirm")}</p><input className="text-input" value={deleteName} onChange={(event) => setDeleteName(event.target.value)} placeholder={nickname} /></Modal>}
     </PageShell>
   );
 }

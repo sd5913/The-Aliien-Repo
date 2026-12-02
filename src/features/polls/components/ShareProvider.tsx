@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Toast } from "../../../components/ui/Toast";
 import type { Poll } from "../../../types/poll";
-import { copyPollLink, pollUrl, renderShareTicket } from "../utils/share";
+import { copyPollLink, renderShareTicket } from "../utils/share";
 import { useAccount } from "../../auth/components/AccountProvider";
 import { canSharePoll } from "../utils/voting";
 import { isIosApp } from "../../../lib/platform";
@@ -43,16 +43,6 @@ function ShareDialog({
   const [toast, setToast] = useState<MessageKey | "">("");
   const [busy, setBusy] = useState(false);
   const toastMessage = toast || feedback;
-  const shareOnIos = async (item: { url: string } | { png: string }) => {
-    setBusy(true);
-    try {
-      await nativePollSharing.share(item);
-    } catch {
-      setToast("share.nativeFailed");
-    } finally {
-      setBusy(false);
-    }
-  };
   const saveOnIos = async (image: string) => {
     setBusy(true);
     setToast("");
@@ -131,12 +121,6 @@ function ShareDialog({
           )}
         </div>
         {isIosApp ? <div className="share-dialog-actions share-dialog-actions-ios">
-          <button type="button" disabled={busy} onClick={() => void shareOnIos({ url: pollUrl(poll.id) })}>
-            {t("share.nativeLink")}
-          </button>
-          <button type="button" disabled={!image || busy} onClick={() => {
-            if (image) void shareOnIos({ png: image.slice(pngDataUrlPrefix.length) });
-          }}>{t("share.nativeTicket")}</button>
           <button type="button" disabled={!image || busy} onClick={() => {
             if (image) void saveOnIos(image);
           }}>{t("share.saveToPhotos")}</button>
@@ -158,7 +142,7 @@ function ShareDialog({
             {t("share.download")}
           </a>
         </div>}
-        <p className="share-dialog-note">{t(isIosApp ? "share.photoPermissionNote" : "share.note")}</p>
+        {!isIosApp && <p className="share-dialog-note">{t("share.note")}</p>}
         {toastMessage && (
           <Toast
             message={t(toastMessage)}
@@ -177,14 +161,16 @@ export function ShareProvider({ children }: { children: ReactNode }) {
   const { user, loading } = useAccount();
   const [poll, setPoll] = useState<Poll | null>(null);
   const [toast, setToast] = useState<MessageKey | "">("");
+  const copyRequest = useRef(0);
   const open = (selected: Poll) => {
     if (loading || !canSharePoll(selected, user?.id ?? "")) return;
+    const request = ++copyRequest.current;
+    setToast("");
     setPoll(selected);
-    if (isIosApp) return;
     // Begin inside the click gesture: browsers require user activation for clipboard writes.
     void copyPollLink(selected.id)
-      .then(() => setToast("share.copied"))
-      .catch(() => setToast("share.autoCopyFailed"));
+      .then(() => { if (request === copyRequest.current) setToast("share.copied"); })
+      .catch(() => { if (request === copyRequest.current) setToast("share.autoCopyFailed"); });
   };
   return (
     <ShareContext.Provider value={open}>
@@ -196,6 +182,7 @@ export function ShareProvider({ children }: { children: ReactNode }) {
           feedback={toast}
           clearFeedback={() => setToast("")}
           onClose={() => {
+            ++copyRequest.current;
             setPoll(null);
             setToast("");
           }}

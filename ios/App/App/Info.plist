@@ -26,6 +26,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>BothPls uses the camera when you take a photo for a poll option.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>BothPls needs permission to save the poll ticket image to your photo library.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -1,4 +1,22 @@
 {
+  "iosEntries": [
+    {
+      "version": "current-ios",
+      "text": {
+        "zh-CN": "分享投票时自动复制链接，票根可保存到相册。新增系统权限入口，截止时间可通过日历和时间滚轮设置，并统一投票表单字号与按钮样式。",
+        "en-US": "Sharing a poll copies its link, and the ticket can be saved to Photos. App settings are easier to reach, deadlines use a calendar and time wheels, and poll form text and buttons are more consistent.",
+        "ko-KR": "투표를 공유하면 링크가 자동으로 복사되며 티켓은 사진에 저장할 수 있어요. 앱 권한 설정으로 바로 이동하고 달력과 시간 휠로 마감 시간을 정할 수 있어요. 투표 양식의 글자 크기와 버튼 스타일도 통일했어요."
+      }
+    },
+    {
+      "version": "1.0 (2.20.1)",
+      "text": {
+        "zh-CN": "优化首页、投票和个人页。修复裁剪后头像的比例及长留言造成的横向滚动。",
+        "en-US": "Refined the home, poll, and profile screens. Fixed cropped avatar proportions and horizontal scrolling caused by long comments.",
+        "ko-KR": "홈, 투표, 프로필 화면을 개선했어요. 자른 프로필 사진의 비율과 긴 댓글 때문에 화면이 가로로 스크롤되는 문제를 해결했어요."
+      }
+    }
+  ],
   "entries": [
     {
       "version": "1.5.0",

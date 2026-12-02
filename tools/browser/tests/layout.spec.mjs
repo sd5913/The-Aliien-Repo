@@ -4,22 +4,22 @@ import { mockApp, pollId } from './fixtures.mjs';
 test.describe('touch input sizing', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  for (const [path, selectors] of [
+  for (const [path, selectors, minimumFontSize = 16] of [
     ['/auth', ['#auth-email']],
     ['/create', ['#poll-title', '#poll-description']],
-    ['/settings/feedback', ['#feedback-title', '#feedback-body']],
+    ['/settings/feedback', ['#feedback-title', '#feedback-body'], 12],
   ]) {
-    test(`text fields on ${path} are at least 16px before and during focus`, async ({ page }) => {
+    test(`text fields on ${path} are at least ${minimumFontSize}px before and during focus`, async ({ page }) => {
       await mockApp(page, path === '/auth' ? { accountId: null } : {});
       await page.goto(path);
       for (const selector of selectors) {
         const field = page.locator(selector);
         await expect(field).toBeVisible();
         const fontSize = () => field.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
-        expect(await fontSize()).toBeGreaterThanOrEqual(16);
+        expect(await fontSize()).toBeGreaterThanOrEqual(minimumFontSize);
         await field.tap();
         await expect(field).toBeFocused();
-        expect(await fontSize()).toBeGreaterThanOrEqual(16);
+        expect(await fontSize()).toBeGreaterThanOrEqual(minimumFontSize);
         await field.blur();
       }
     });

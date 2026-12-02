@@ -13,12 +13,33 @@ export function saveDraft(key: string, value: CreateDraft | VoteDraft): boolean 
   catch { return false; }
 }
 export function clearDraft(key: string) { try { localStorage.removeItem(key); } catch { /* Storage may be blocked. */ } }
+const legacyDeadlineHours = ["24", "72", "168"];
+
+export function restoreDraftDeadline(value: string, previous?: string): string | null {
+  if (value === "none") return null;
+  if (value === "custom") {
+    const timestamp = Date.parse(previous ?? "");
+    return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+  }
+  if (legacyDeadlineHours.includes(value)) {
+    return new Date(Date.now() + Number(value) * 3600000).toISOString();
+  }
+  return value;
+}
+
+function isDraftDeadline(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  if (value === "none" || value === "custom" || legacyDeadlineHours.includes(value)) return true;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
+}
+
 export function isCreateDraft(value: unknown): value is CreateDraft {
   if (!value || typeof value !== "object") return false;
   const draft = value as CreateDraft;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   return typeof draft.pollId === "string" && uuid.test(draft.pollId) && typeof draft.title === "string" && draft.title.length <= 100 &&
-    typeof draft.description === "string" && draft.description.length <= 300 && ["none", "custom", "24", "72", "168"].includes(draft.deadline) &&
+    typeof draft.description === "string" && draft.description.length <= 300 && isDraftDeadline(draft.deadline) &&
     (draft.isPublic === undefined || typeof draft.isPublic === "boolean") &&
     Array.isArray(draft.options) && draft.options.length >= 2 && draft.options.length <= 5 && draft.options.every((option) =>
       option && typeof option.id === "string" && uuid.test(option.id) && typeof option.name === "string" && option.name.length <= 60 && (option.imageUrl === undefined || typeof option.imageUrl === "string"));

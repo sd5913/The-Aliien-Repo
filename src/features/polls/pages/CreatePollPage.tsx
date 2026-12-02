@@ -1,7 +1,8 @@
 import { useLocale } from "../../../i18n/LocaleProvider";
 import type { MessageKey } from "../../../i18n/catalog";
-import { readDraft, saveDraft, clearDraft, isCreateDraft } from "../utils/drafts";
+import { readDraft, saveDraft, clearDraft, isCreateDraft, restoreDraftDeadline } from "../utils/drafts";
 import { OptionImageInput } from "../components/OptionImageInput";
+import { DeadlineField } from "../components/DeadlineField";
 import { useAccount } from "../../auth/components/AccountProvider";
 import { AppIcon } from "../../../components/ui/AppIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -50,7 +51,7 @@ export function CreatePollPage() {
     editingPoll?.description ?? "",
   );
 
-  const [deadline, setDeadline] = useState("none");
+  const [deadline, setDeadline] = useState<string | null>(null);
   const [isPublic, setIsPublic] = useState(false);
   const [options, setOptions] = useState<PollOption[]>(
     () => {
@@ -72,19 +73,20 @@ export function CreatePollPage() {
     setDraftNotice(saved ? "poll.restored" : "");
     if (saved) {
       setTitle(saved.title); setDescription(saved.description); setOptions(resolveOptionColors(saved.options));
-      setDeadline(saved.deadline); setIsPublic(saved.isPublic ?? (editingId ? Boolean(source?.isPublic) : false)); setNewPollId(saved.pollId);
+      setDeadline(restoreDraftDeadline(saved.deadline, editingId ? source?.endsAt : undefined));
+      setIsPublic(saved.isPublic ?? (editingId ? Boolean(source?.isPublic) : false)); setNewPollId(saved.pollId);
     } else if (source) {
       setTitle(source.title); setDescription(source.description);
       setOptions(editingId ? source.options : freshOptions(source.options));
-      setDeadline(editingId && source.endsAt ? "custom" : "none");
+      setDeadline(restoreDraftDeadline("custom", editingId ? source.endsAt : undefined));
       setIsPublic(editingId ? Boolean(source.isPublic) : false);
-    }
+    } else setDeadline(null);
     setDraftReady(draftKey);
   }, [editingId, copyId, editingPoll, copySource, draftKey]);
 
   useEffect(() => {
     if (draftReady !== draftKey || loading || !user) return;
-    if (!saveDraft(draftKey, { pollId: newPollId, title, description, deadline, isPublic, options })) setDraftNotice("poll.draftUnavailable");
+    if (!saveDraft(draftKey, { pollId: newPollId, title, description, deadline: deadline ?? "none", isPublic, options })) setDraftNotice("poll.draftUnavailable");
   }, [draftReady, draftKey, loading, user, newPollId, title, description, deadline, isPublic, options]);
 
   if (loading)
@@ -131,14 +133,10 @@ export function CreatePollPage() {
       setError("poll.titleRequired");
       return;
     }
-    const endsAt =
-      deadline === "none"
-        ? undefined
-        : deadline === "custom"
-          ? editingPoll?.endsAt
-          : new Date(
-              Date.now() + Number(deadline) * 60 * 60 * 1000,
-            ).toISOString();
+    if (deadline && Date.parse(deadline) <= Date.now()) {
+      setError("poll.deadlineFuture");
+      return;
+    }
     const poll: Poll = {
       id: editingPoll?.id ?? newPollId,
       title: title.trim(),
@@ -147,7 +145,7 @@ export function CreatePollPage() {
       creatorId: user.id,
       isPublic,
       commentsPublic: editingPoll?.commentsPublic ?? true,
-      ...(endsAt ? { endsAt } : {}),
+      ...(deadline ? { endsAt: deadline } : {}),
       status: editingPoll?.status ?? "open",
       options: cleanOptions,
       votes: editingPoll?.votes ?? [],
@@ -180,7 +178,6 @@ export function CreatePollPage() {
         <div className="create-submit-footer">
           <PurpleButton type="submit" form="create-poll-form" fullWidth disabled={draftReady !== draftKey || saving || uploadCount > 0 || !title.trim() || options.length < 2 || options.length > 5}>
             {saving ? t("common.saving") : submitLabel}
-            {!isNewPoll && <span>↗</span>}
           </PurpleButton>
         </div>
       }
@@ -274,28 +271,11 @@ export function CreatePollPage() {
             <AppIcon name="plus" /> {t("poll.addOption")}
           </button>
         )}
-        <div className="deadline-row">
-          <label className="field-label" htmlFor="deadline">
-            {t("poll.deadline")}
-          </label>
-          <select
-            id="deadline"
-            className="text-input deadline-select"
-            value={deadline}
-            onChange={(event) => setDeadline(event.target.value)}
-          >
-            <option value="none">{t("poll.noDeadline")}</option>
-            <option value="24">{t("poll.hoursLater", { count: 24 })}</option>
-            <option value="72">{t("poll.daysLater", { count: 3 })}</option>
-            <option value="168">{t("poll.daysLater", { count: 7 })}</option>
-            {editingPoll?.endsAt && (
-              <option value="custom">{t("poll.keepDeadline")}</option>
-            )}
-          </select>
-        </div>
+        <DeadlineField value={deadline} onChange={(value) => { setDeadline(value); setError(""); }} />
         <label className="poll-visibility-choice">
           <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
-          <span>{t("poll.public")}<small>{t("poll.publicHelp")}</small></span>
+          <span>{t("poll.public")}</span>
+          <small>{t("poll.publicHelp")}</small>
         </label>
         {error && (
           <p className="form-error" role="alert">

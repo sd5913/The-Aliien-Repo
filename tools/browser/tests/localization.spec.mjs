@@ -1,12 +1,18 @@
 import { test, expect } from '@playwright/test';
 import { mockApp, optionA, pollId } from './fixtures.mjs';
 
-const language = (page) => page.locator('.settings-language-select');
+const language = (page) => page.locator('.settings-language-trigger');
+const languageLabels = { 'zh-CN': '中文（简体）', 'en-US': 'English', 'ko-KR': '한국어' };
+
+async function selectLanguage(page, locale) {
+  await language(page).click();
+  await page.locator('.settings-language-options').getByRole('button', { name: languageLabels[locale], exact: true }).click();
+}
+
 async function chooseLanguage(page, locale) {
   const returnTo = page.url();
   await page.goto('/settings/preferences');
-  await expect(language(page)).toBeVisible();
-  await language(page).selectOption(locale);
+  await selectLanguage(page, locale);
   await page.goto(returnTo);
 }
 const sharedPoll = `/poll/${pollId}`;
@@ -18,10 +24,10 @@ test('language picker is available through profile settings for guests', async (
   await page.getByRole('link', { name: '个人' }).click();
   await page.getByRole('link', { name: '设置' }).click();
   await expect(page).toHaveURL(/\/settings\/preferences$/);
-  await expect(language(page)).toHaveValue('zh-CN');
-  await language(page).selectOption('en-US');
+  await expect(language(page)).toHaveText(languageLabels['zh-CN']);
+  await selectLanguage(page, 'en-US');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
-  await expect(language(page)).toHaveValue('en-US');
+  await expect(language(page)).toHaveText(languageLabels['en-US']);
   await page.goto('/');
   await expect(language(page)).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');

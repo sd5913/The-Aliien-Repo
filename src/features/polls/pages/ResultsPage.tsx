@@ -173,7 +173,7 @@ function PollResults({ id }: { id: string }) {
           to={pollPath(poll.id, "vote", returnTo)}
           state={{ editVote: canEditVote }}
         >
-          {t(canEditVote ? "results.changeVote" : "results.join")} <span>↗</span>
+          {t(canEditVote ? "results.changeVote" : "results.join")}
         </Link>
       )}
       {!open && (owner || ownComments.length === 0) && <div className="locked-bottom">{t("results.locked")}</div>}
