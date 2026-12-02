@@ -6,14 +6,18 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import homeIcon from "../../../images/icon/home.svg";
 import plusIcon from "../../../images/icon/plus.svg";
 import myIcon from "../../../images/icon/my.svg";
+import { usePreviousPath } from "../../app/RouteMotion";
 
 export function BottomNav() {
   const { t } = useLocale();
   const location = useLocation();
+  const previousPath = usePreviousPath();
   const navigate = useNavigate();
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
   const suppressClickUntil = useRef(0);
+  const section = location.pathname === "/" ? "home" : location.pathname === "/settings" ? "profile" : undefined;
+  const switchingSections = section === "home" ? previousPath === "/settings" : section === "profile" && previousPath === "/";
 
   function handleTouchStart(event: TouchEvent<HTMLElement>) {
     const touch = event.touches[0];
@@ -41,6 +45,8 @@ export function BottomNav() {
   return (
     <nav
       className="bottom-nav"
+      data-active-section={section}
+      data-switching-sections={switchingSections}
       aria-label={t("nav.main")}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}

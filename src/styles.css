@@ -150,6 +150,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   touch-action: pan-y;
 }
 .nav-item { position: relative; z-index: 1; flex: 1; height: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; color: #a78bca; cursor: pointer; transition: color 150ms ease-out; -webkit-tap-highlight-color: transparent; }
+.bottom-nav[data-active-section="home"] { --nav-highlight-from: 200%; --nav-highlight-to: 0%; }
+.bottom-nav[data-active-section="profile"] { --nav-highlight-from: 0%; --nav-highlight-to: 200%; }
+.bottom-nav[data-active-section]::before {
+  content: "";
+  box-sizing: border-box;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / 3);
+  border: 12px solid transparent;
+  border-radius: 32px;
+  background: linear-gradient(140deg, #efe3ff, #f4eafe) padding-box;
+  pointer-events: none;
+  transform: translateX(var(--nav-highlight-to));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-nav[data-switching-sections="true"]::before { animation: bottom-nav-slide 360ms cubic-bezier(.22, .75, .25, 1); }
+}
+@keyframes bottom-nav-slide {
+  from { transform: translateX(var(--nav-highlight-from)) scaleX(.92); }
+  72% { transform: translateX(var(--nav-highlight-to)) scaleX(1.07); }
+  to { transform: translateX(var(--nav-highlight-to)); }
+}
 .nav-icon { display: block; width: 24px; height: 24px; background-color: currentColor; mask-position: center; mask-repeat: no-repeat; mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-size: contain; transition: transform 150ms ease-out; }
 .nav-item small { font-size: 11px; font-weight: 600; transition: font-weight 150ms ease-out; }
 .nav-item.active { color: #7c3aed; }
