@@ -647,7 +647,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .management-comments { margin-top: 19px; }
 .comment-management-actions { display: flex; flex-direction: column; gap: 3px; margin-left: 2px; }
 .comment-management-actions button { padding: 3px 4px; border: 0; border-radius: 7px; color: #7c3aed; background: #f3e8ff; font-size: 9px; cursor: pointer; }
-.comment-management-actions .comment-delete-button { color: #be123c; background: #fff1f2b8; }
+.comment-management-actions .comment-delete-button { color: #be123c; background: #fff6; }
 .comment-editor { margin-top: 8px; }
 .comment-editor .text-input { min-height: 70px; margin: 0; background: #fff; --text-input-font-size: 11px; }
 .comment-editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
