@@ -20,6 +20,11 @@ import { getVoter, isPollOwner } from "../utils/voting";
 import { optionColor } from "../utils/optionColors";
 import pourSoundUrl from "../../../assets/audio/vote-pour.mp3";
 
+function isPollClosedError(error: unknown) {
+  return error && typeof error === "object" && "message" in error &&
+    /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(String(error.message));
+}
+
 export function VotingPage() {
   const { id = "" } = useParams();
   return <PollVotingForm key={id} id={id} />;
@@ -141,10 +146,26 @@ function PollVotingForm({ id }: { id: string }) {
       navigate(resultsPath, commentOnly ? { state: { commentFeedback: "comment.updated" } } : undefined);
     } catch (error) {
       console.error("Could not save vote.", error);
-      if (error && typeof error === "object" && "message" in error && /POLL_CLOSED|投票已结束|INVALID_DEADLINE/.test(String(error.message))) {
+      if (isPollClosedError(error)) {
         setToast(commentOnly ? "comment.editClosed" : "vote.closed");
       } else setToast(commentOnly ? "comment.saveFailed" : "vote.saveFailed");
     } finally { setSaving(false); }
+  };
+
+  const saveComment = async () => {
+    if (!existingComment || !accountUser || commentLocked || saving || !submittedComment) return;
+    if (!isPollOpen(poll)) { setToast("comment.editClosed"); return; }
+    try {
+      setSaving(true);
+      await editComment(poll.id, existingComment.id, submittedComment);
+      setComment(submittedComment);
+      setEditingCommentId(null);
+      setToast("comment.updated");
+    } catch (error) {
+      setToast(isPollClosedError(error) ? "comment.editClosed" : "comment.saveFailed");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const submitVote = async () => {
@@ -267,8 +288,15 @@ function PollVotingForm({ id }: { id: string }) {
               {publishedDate && <time dateTime={existingComment.createdAt}>{publishedDate}</time>}
               {commentLocked ? <p className="vote-comment-text">{existingComment.text}</p> : commentInput}
               <div className="vote-comment-actions">
-                {open && commentLocked && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
-                <button type="button" className="vote-comment-delete" aria-label={t("comment.delete")} disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("common.delete")}</button>
+                {commentLocked ? (
+                  <>
+                    {open && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
+                    <button type="button" className="vote-comment-delete" aria-label={t("comment.delete")} disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("common.delete")}</button>
+                  </>
+                ) : (
+                  <button type="button" className="purple-button" disabled={saving || !submittedComment || submittedComment === existingComment.text}
+                    onClick={() => void saveComment()}>{t(saving ? "vote.submitting" : "comment.submit")}</button>
+                )}
               </div>
             </article>
           </>

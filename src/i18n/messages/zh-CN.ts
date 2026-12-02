@@ -318,6 +318,7 @@ export default {
   "comment.empty": "暂时未有留言，朋友的想法会显示在这里。",
   "comment.anonymous": "匿名朋友",
   "comment.edit": "修改留言",
+  "comment.submit": "提交",
   "comment.editClosed": "投票已结束，留言不能编辑。",
   "comment.editBy": "修改 {name} 的留言",
   "comment.deleteBy": "删除 {name} 的留言",

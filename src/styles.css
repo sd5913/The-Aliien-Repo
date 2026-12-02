@@ -441,7 +441,9 @@ h1, h2, h3 { color: var(--deep-purple); }
 .vote-comment-delete { color: #be123c; background: #fff1f2; }
 .comment-input-label { margin: 0 0 8px; font-size: var(--type-body); }
 .vote-comment-text { grid-column: 2; grid-row: 2; align-self: center; margin: 0; color: var(--deep-purple); font-size: var(--type-body); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.vote-comment-card.is-editing .vote-comment-input { grid-column: 2 / -1; grid-row: 2; margin: 0; }
+.vote-comment-card.is-editing { align-items: center; row-gap: 12px; }
+.vote-comment-card.is-editing .comment-avatar { grid-row: 1; }
+.vote-comment-card.is-editing .vote-comment-input { grid-column: 1 / -1; grid-row: 2; margin: 0; }
 .vote-comment-card.is-editing .vote-comment-actions { grid-row: 3; }
 .vote-comment-input { min-height: 74px; margin-bottom: 12px; --text-input-font-size: var(--type-body); }
 .vote-comment-draft-hint { color: var(--ink); font-size: var(--type-caption); }
