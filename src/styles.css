@@ -730,7 +730,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .avatar-edit-badge { position: absolute; right: -3px; bottom: -4px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 3px 10px #7c3aed3d; }
 .avatar-edit-badge .app-icon { opacity: .9; }
 .profile-avatar { width: 58px; height: 58px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 21px; background: linear-gradient(140deg, #fbcfe8, #c4b5fd); box-shadow: 0 5px 14px #7c3aed20; font-size: 28px; object-fit: cover; overflow: hidden; }
-.profile-avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 18px; }
+.profile-avatar-image { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 18px; }
 .avatar-picker-copy { display: flex; flex-direction: column; gap: 4px; }
 .avatar-picker-copy strong { color: #5b21b6; font-size: var(--type-body); font-weight: 600; }
 .avatar-picker-copy span { color: #a085bd; font-size: var(--type-caption); font-weight: 500; line-height: 1.4; }
@@ -774,12 +774,12 @@ h1, h2, h3 { color: var(--deep-purple); }
 .settings-row-static strong { color: #5b21b6; }
 .settings-row-button > .app-icon, .settings-row-button > span .app-icon { flex: 0 0 auto; filter: brightness(0) saturate(100%) invert(44%) sepia(30%) saturate(1723%) hue-rotate(225deg) brightness(89%) contrast(92%); }
 .danger-text { color: #be123c; }
-.profile-avatar-button { border: 3px solid #fff; cursor: pointer; }
+.profile-avatar-button { padding: 0; cursor: pointer; }
 .profile-summary-editable { cursor: pointer; }
 .profile-summary-editable:focus-visible { outline: 2px solid #a855f7; outline-offset: 3px; border-radius: 19px; }
 .profile-edit-entry { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 12px; color: #7c3aed; background: #ede9fe99; }
 .profile-edit-entry .app-icon { width: 19px; height: 19px; }
-.profile-avatar-preview { display: block; width: 180px; max-width: 70vw; height: 180px; margin: 0 auto; border-radius: 24px; object-fit: cover; }
+.profile-avatar-preview { display: block; width: min(100%, 180px, 70vw); height: auto; aspect-ratio: 1; margin: 0 auto; border-radius: 24px; object-fit: contain; }
 .language-options .settings-row-button { padding: 0 8px; }
 .language-options .language-selected { color: #7c3aed; }
 .language-options .settings-row-label { color: var(--deep-purple); font-size: 13px; font-weight: 700; }
