@@ -467,6 +467,12 @@ h1, h2, h3 { color: var(--deep-purple); }
 .vote-cup-caption { margin: 8px 0 21px; color: var(--deep-purple); font-size: 13px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 .vote-cup-submit { min-height: 48px; border-radius: 999px; background: linear-gradient(105deg, #7c3aed, #a855f7); font-size: var(--type-body); letter-spacing: 0; }
 .vote-cup-submit:disabled { opacity: .5; cursor: not-allowed; }
+@media (prefers-reduced-motion: no-preference) {
+  .vote-cup-confirm { transition: border-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out, transform 150ms ease-out; }
+  .vote-cup-submit { transition-duration: 150ms; }
+  .results-after-vote { animation: vote-results-in 200ms ease-out; }
+}
+@keyframes vote-results-in { from { opacity: .65; } to { opacity: 1; } }
 .vote-cup-choice:disabled { cursor: not-allowed; }
 .vote-cup-note { margin: 12px 0 18px; text-align: center; color: #9978ae; font-size: var(--type-caption); }
 .vote-cup-liquid { transform-origin: 130px 227px; }

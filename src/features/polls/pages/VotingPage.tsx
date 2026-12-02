@@ -144,7 +144,7 @@ function PollVotingForm({ id }: { id: string }) {
         return { ...current, votes: [...current.votes.filter((item) => item.voter.id !== voter.id), vote], comments };
       });
       clearDraft(draftKey);
-      navigate(resultsPath, commentOnly ? { state: { commentFeedback: "comment.updated" } } : undefined);
+      navigate(resultsPath, { state: commentOnly ? { commentFeedback: "comment.updated" } : { voteSubmitted: true } });
     } catch (error) {
       console.error("Could not save vote.", error);
       if (isPollClosedError(error)) {

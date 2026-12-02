@@ -6,7 +6,7 @@ import { useAccount } from "../../auth/components/AccountProvider";
 import { pollPath, pollReturnTo } from "../utils/navigation";
 import { useSharePoll } from "../components/ShareProvider";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigationType, useParams, useNavigate } from "react-router-dom";
 import { OwnerPollActions } from "../components/OwnerPollActions";
 import { PageShell } from "../../../components/layout/PageShell";
 import { StatusPill, isPollOpen } from "../../../components/ui/StatusPill";
@@ -29,6 +29,7 @@ export function ResultsPage() {
 function PollResults({ id }: { id: string }) {
   const { t, votes, participants, percent } = useLocale();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const { polls, loading, error, syncError, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
   const navigate = useNavigate();
   const sourcePoll = polls.find((item) => item.id === id);
@@ -119,7 +120,7 @@ function PollResults({ id }: { id: string }) {
 
   return (
     <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerBadge={<StatusPill poll={poll} />} headerAction={closeButton}>
-      <div className="results-redesign">
+      <div className={navigationType === "PUSH" && location.state?.voteSubmitted ? "results-redesign results-after-vote" : "results-redesign"}>
       <div className="results-heading">
         <h1>{poll.title}</h1>
         {poll.description && <p>{poll.description}</p>}
