@@ -104,6 +104,9 @@ test('the profile displays the saved avatar crop at a square aspect ratio', asyn
   expect(savedImage).toEqual({ width: 512, height: 512, pixel: [0, 0, 255, 255] });
   await page.getByRole('button', { name: '保存个人资料' }).click();
   await expect(page).toHaveURL(/\/settings$/);
+  const avatarPreviewButton = page.getByRole('button', { name: '预览头像' });
+  await expect(avatarPreviewButton).toHaveCSS('border-radius', '50%');
+  await expect(avatarPreviewButton).toHaveCSS('border-top-width', '2px');
   const profileAvatar = page.locator('.profile-avatar-image');
   await expect(profileAvatar).toHaveAttribute('src', savedUrl);
   await expect.poll(() => profileAvatar.evaluate((image) => image.naturalWidth)).toBe(512);
@@ -111,7 +114,7 @@ test('the profile displays the saved avatar crop at a square aspect ratio', asyn
   expect(thumbnail.width).toBeCloseTo(thumbnail.height, 1);
 
   await page.setViewportSize({ width: 240, height: 600 });
-  await page.getByRole('button', { name: '预览头像' }).click();
+  await avatarPreviewButton.click();
   const enlargedAvatar = page.getByRole('dialog', { name: '预览头像' }).getByRole('img');
   await expect(enlargedAvatar).toHaveAttribute('src', savedUrl);
   const enlarged = await enlargedAvatar.boundingBox();
