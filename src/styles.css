@@ -331,6 +331,10 @@ h1, h2, h3 { color: var(--deep-purple); }
   mask-repeat: no-repeat;
 }
 .settings-my-polls .swipe-card { background: transparent; box-shadow: none; }
+.swipe-card-leaving { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-card-leaving { animation: motion-fade-in 180ms ease-out reverse both; }
+}
 .settings-my-polls .swipe-actions, .settings-my-polls .my-poll-card {
   transition-duration: 320ms;
   transition-timing-function: cubic-bezier(.2, .85, .25, 1);
