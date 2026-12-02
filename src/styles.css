@@ -431,12 +431,18 @@ h1, h2, h3 { color: var(--deep-purple); }
 .vote-progress-top strong { color: #7c3aed; }
 .progress-track { height: 9px; border-radius: 999px; overflow: hidden; background: #ede5f6; }
 .progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f9a8d4, #a78bfa, #93c5fd); transition: width .25s ease; }
-.vote-comment-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
-.vote-comment-heading button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font-size: var(--type-caption); font-weight: 700; cursor: pointer; }
-.vote-comment-actions { display: flex; gap: 6px; }
+.vote-comment-section { margin-top: 18px; }
+.vote-comment-card { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; padding: 12px 14px; border: 1px solid #fff; border-radius: 20px; background: #ffffffa6; }
+.vote-comment-card .comment-avatar { grid-column: 1; grid-row: 1 / span 2; width: 34px; height: 34px; font-size: 16px; }
+.vote-comment-author { grid-column: 2; grid-row: 1; color: #7c3aed; font-size: var(--type-body); overflow-wrap: anywhere; }
+.vote-comment-card time { grid-column: 3; grid-row: 1; justify-self: end; color: #80649a; font-size: var(--type-caption); white-space: nowrap; }
+.vote-comment-actions { grid-column: 3; grid-row: 2; justify-self: end; display: flex; gap: 8px; }
+.vote-comment-actions button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; font-size: var(--type-caption); font-weight: 700; cursor: pointer; }
 .vote-comment-delete { color: #be123c; background: #fff1f2; }
-.comment-input-label { margin: 0; font-size: var(--type-body); }
-.vote-comment-text { margin: 0 0 12px; color: var(--deep-purple); font-size: var(--type-body); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-input-label { margin: 0 0 8px; font-size: var(--type-body); }
+.vote-comment-text { grid-column: 2; grid-row: 2; align-self: center; margin: 0; color: var(--deep-purple); font-size: var(--type-body); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vote-comment-card.is-editing .vote-comment-input { grid-column: 2 / -1; grid-row: 2; margin: 0; }
+.vote-comment-card.is-editing .vote-comment-actions { grid-row: 3; }
 .vote-comment-input { min-height: 74px; margin-bottom: 12px; --text-input-font-size: var(--type-body); }
 .vote-comment-draft-hint { color: var(--ink); font-size: var(--type-caption); }
 .submit-vote { margin: 12px 0 17px; }

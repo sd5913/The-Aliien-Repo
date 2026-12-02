@@ -3,7 +3,7 @@ import { mockApp, optionA, pollId } from './fixtures.mjs';
 
 test('a voter can submit, reopen, edit, and clear a comment on a disposable poll', async ({ page }) => {
   const voter = '10000000-0000-4000-8000-000000000099';
-  const state = await mockApp(page, { accountId: voter });
+  const state = await mockApp(page, { accountId: voter, nickname: 'jelly', avatar: '🌷' });
   state.polls[0].is_public = false;
   const votingLink = '/poll/' + pollId;
   const isResultsPage = (url) => url.pathname === votingLink + '/results';
@@ -33,11 +33,17 @@ test('a voter can submit, reopen, edit, and clear a comment on a disposable poll
   await page.getByRole('link', { name: '修改我的投票' }).click();
   await page.reload();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  const card = page.getByRole('article', { name: '我的留言' });
+  await expect(card.getByText('jelly', { exact: true })).toBeVisible();
+  await expect(card.locator('.comment-avatar')).toHaveText('🌷');
+  await expect(card.locator('time')).toHaveAttribute('datetime', savedComment.created_at);
+  await expect(card.locator('time')).toBeVisible();
   await expect(page.getByText('试用留言', { exact: true })).toBeVisible();
   await expect(comment).toHaveCount(0);
   await expect(page.getByText(draftHint, { exact: true })).toHaveCount(0);
   await edit.click();
-  await expect(comment).toBeFocused();
+  await expect(card.getByRole('textbox', { name: '我的留言' })).toBeFocused();
+  await expect(card.locator('time')).toHaveAttribute('datetime', savedComment.created_at);
   await expect(comment).toHaveValue('试用留言');
   await comment.fill('修改后的试用留言');
   await updateVote.click();

@@ -7,7 +7,7 @@ import { useUserSettings } from "../../settings/hooks/useUserSettings";
 import { displayAvatar, isImageAvatar } from "../../settings/utils/profile";
 import { optionColor } from "../utils/optionColors";
 
-function CommentAvatar({ avatar = "", nickname }: { avatar?: string; nickname: string }) {
+export function CommentAvatar({ avatar = "", nickname }: { avatar?: string; nickname: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const image = isImageAvatar(avatar);
   return (

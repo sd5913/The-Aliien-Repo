@@ -15,6 +15,7 @@ import { Modal } from "../../../components/ui/Modal";
 import { Toast } from "../../../components/ui/Toast";
 import { usePolls } from "../hooks/usePolls";
 import { OptionCarousel } from "../components/OptionCarousel";
+import { CommentAvatar } from "../components/CommentList";
 import { getVoter, isPollOwner } from "../utils/voting";
 import { optionColor } from "../utils/optionColors";
 import pourSoundUrl from "../../../assets/audio/vote-pour.mp3";
@@ -25,7 +26,7 @@ export function VotingPage() {
 }
 
 function PollVotingForm({ id }: { id: string }) {
-  const { t, participants } = useLocale();
+  const { t, locale, participants } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = pollReturnTo(location);
@@ -175,6 +176,19 @@ function PollVotingForm({ id }: { id: string }) {
     }
   };
 
+  const commentDate = existingComment ? new Date(existingComment.createdAt) : null;
+  const publishedDate = commentDate && Number.isFinite(commentDate.getTime())
+    ? commentDate.toLocaleDateString(locale, { month: "numeric", day: "numeric" })
+    : "";
+  const commentAuthor = participant?.nickname ?? existingComment?.voter.nickname ?? "";
+  const commentInput = !commentLocked && (
+    <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser || saving}
+      autoFocus={Boolean(existingComment)} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin}
+      onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")}
+      aria-labelledby={existingComment ? "vote-own-comment-heading" : undefined}
+      aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
+  );
+
   return (
     <PageShell
       showNavigation={false}
@@ -243,27 +257,31 @@ function PollVotingForm({ id }: { id: string }) {
           <span className="vote-cup-label" aria-live="polite">{selectedOption ? t("vote.picked", { letter: letter(selectedIndex) }) : t("vote.select", { letter: letter(activeIndex) })}</span>
         </div>
       </section></>}
-      <div className="vote-comment-heading">
-        {commentLocked ? (
-          <h2 className="field-label comment-input-label">{t("comment.mine")}</h2>
-        ) : (
-          <label className="field-label comment-input-label" htmlFor="vote-comment">
-            {existingComment ? t("comment.mine") : <>{t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span></>}
-          </label>
+      <div className="vote-comment-section">
+        {existingComment ? (
+          <>
+            <h2 id="vote-own-comment-heading" className="field-label comment-input-label">{t("comment.mine")}</h2>
+            <article className={`vote-comment-card${commentLocked ? "" : " is-editing"}`} aria-labelledby="vote-own-comment-heading">
+              <CommentAvatar avatar={participant?.avatar ?? existingComment.voter.avatar} nickname={commentAuthor} />
+              <strong className="vote-comment-author">{commentAuthor}</strong>
+              {publishedDate && <time dateTime={existingComment.createdAt}>{publishedDate}</time>}
+              {commentLocked ? <p className="vote-comment-text">{existingComment.text}</p> : commentInput}
+              <div className="vote-comment-actions">
+                {open && commentLocked && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
+                <button type="button" className="vote-comment-delete" aria-label={t("comment.delete")} disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("common.delete")}</button>
+              </div>
+            </article>
+          </>
+        ) : !commentLocked && (
+          <>
+            <label className="field-label comment-input-label" htmlFor="vote-comment">
+              {t("vote.leaveComment")} <span className="optional">{t("common.optional")}</span>
+            </label>
+            {commentInput}
+          </>
         )}
-        {existingComment && <div className="vote-comment-actions">
-          {open && commentLocked && <button type="button" className="button-soft" disabled={saving} onClick={() => setEditingCommentId(existingComment.id)}>{t("common.edit")}</button>}
-          <button type="button" className="vote-comment-delete" disabled={saving} onClick={() => setCommentDeleteMode("comment")}>{t("comment.delete")}</button>
-        </div>}
+        {!commentLocked && <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>}
       </div>
-      {commentLocked ? (
-        <p className="vote-comment-text">{existingComment?.text}</p>
-      ) : (
-        <>
-          <textarea id="vote-comment" className="text-input textarea vote-comment-input" value={comment} readOnly={!accountUser || saving} autoFocus={Boolean(existingComment)} onFocus={redirectGuestToLogin} onClick={redirectGuestToLogin} onChange={(event) => setComment(event.target.value)} placeholder={t("vote.commentHint")} aria-describedby="vote-comment-draft-hint" rows={2} maxLength={200} />
-          <p id="vote-comment-draft-hint" className="field-hint vote-comment-draft-hint">{t("vote.commentDraftHint")}</p>
-        </>
-      )}
       {!open && <p className="field-hint vote-comment-draft-hint">{t("comment.editClosed")}</p>}
       {existingVote && open && <p className="field-hint">{t("vote.alreadyVoted")}</p>}
       {open && <p className="vote-cup-note">{t("vote.editable")}</p>}
