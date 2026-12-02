@@ -46,7 +46,7 @@ test('uploaded avatar renders as an image on the personal page', async ({ page }
   await expect(page.locator('.profile-avatar-image')).toHaveAttribute('src', 'https://cdn.example.com/avatar.png');
 });
 
-test('tapping the avatar itself opens the picker and the upload lands in the profile', async ({ page }) => {
+test('the profile displays the saved avatar crop at a square aspect ratio', async ({ page }) => {
   const state = await mockApp(page);
   let uploaded;
   await page.route('**/storage/v1/object/poll-images/**', async (route) => {
@@ -59,6 +59,8 @@ test('tapping the avatar itself opens the picker and the upload lands in the pro
     }
     await route.fallback();
   });
+  await page.route('**/storage/v1/object/public/poll-images/**', (route) =>
+    route.fulfill({ contentType: 'image/png', body: uploaded }));
   await page.goto('/edit-profile');
   const file = await avatarImage(page);
   const avatarButton = page.getByRole('button', { name: '更换头像' });
@@ -86,7 +88,9 @@ test('tapping the avatar itself opens the picker and the upload lands in the pro
   await expect.poll(previewPixels).toEqual([0, 0, 255, 255]);
   expect(state.calls.filter(({ name }) => name === 'image_upload')).toHaveLength(0);
   await apply.click();
-  await expect(page.locator('.avatar-edit-button img.profile-avatar')).toHaveAttribute('src', /\/poll-images\//);
+  const editAvatar = page.locator('.avatar-edit-button img.profile-avatar');
+  await expect(editAvatar).toHaveAttribute('src', /\/poll-images\//);
+  const savedUrl = await editAvatar.getAttribute('src');
   const savedImage = await page.evaluate(async (image) => {
     const bytes = Uint8Array.from(atob(image), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -100,7 +104,21 @@ test('tapping the avatar itself opens the picker and the upload lands in the pro
   expect(savedImage).toEqual({ width: 512, height: 512, pixel: [0, 0, 255, 255] });
   await page.getByRole('button', { name: '保存个人资料' }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.locator('.profile-avatar-image')).toHaveAttribute('src', /\/poll-images\//);
+  const avatarPreviewButton = page.getByRole('button', { name: '预览头像' });
+  await expect(avatarPreviewButton).toHaveCSS('border-radius', '50%');
+  await expect(avatarPreviewButton).toHaveCSS('border-top-width', '2px');
+  const profileAvatar = page.locator('.profile-avatar-image');
+  await expect(profileAvatar).toHaveAttribute('src', savedUrl);
+  await expect.poll(() => profileAvatar.evaluate((image) => image.naturalWidth)).toBe(512);
+  const thumbnail = await profileAvatar.boundingBox();
+  expect(thumbnail.width).toBeCloseTo(thumbnail.height, 1);
+
+  await page.setViewportSize({ width: 240, height: 600 });
+  await avatarPreviewButton.click();
+  const enlargedAvatar = page.getByRole('dialog', { name: '预览头像' }).getByRole('img');
+  await expect(enlargedAvatar).toHaveAttribute('src', savedUrl);
+  const enlarged = await enlargedAvatar.boundingBox();
+  expect(enlarged.width).toBeCloseTo(enlarged.height, 1);
 });
 
 test('canceling an avatar crop keeps the current avatar and allows selecting the same file again', async ({ page }) => {
