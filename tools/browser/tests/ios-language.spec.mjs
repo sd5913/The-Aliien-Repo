@@ -77,8 +77,10 @@ for (const [preference, locale, follow] of [
 test('web keeps its Chinese default, three manual options and saved language', async ({ page }) => {
   await launch(page, { ios: false });
   await homePicker(page).click();
-  const buttons = page.getByRole('dialog').getByRole('button', { pressed: false });
-  await expect(buttons).toHaveText(['English', '한국어']);
+  const choices = page.getByRole('dialog').locator('.language-options');
+  await expect(choices.getByRole('button')).toHaveCount(3);
+  await expect(choices.getByRole('button', { pressed: true })).toHaveAccessibleName('中文（简体）');
+  await expect(choices.getByRole('button', { pressed: false })).toHaveText(['English', '한국어']);
   expect(await saved(page)).toBe('zh-CN');
   await page.getByRole('dialog').getByRole('button', { name: 'English' }).click();
   await page.reload();
