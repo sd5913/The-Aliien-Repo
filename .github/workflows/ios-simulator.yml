@@ -9,13 +9,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-cold-launch-pr-84-signal-retry
+  group: iphone-cold-launch-pr-84-macos-26
   cancel-in-progress: true
 
 jobs:
   build:
     name: Capture a fresh iPhone cold launch
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 25
     env:
       VITE_SUPABASE_URL: https://example.supabase.co
@@ -45,8 +45,8 @@ jobs:
           test -x "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/App"
           test -f "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/public/index.html"
 
-      - name: Record an iPhone cold launch
-        timeout-minutes: 5
+      - name: Boot a fresh iPhone simulator
+        timeout-minutes: 4
         shell: bash
         run: |
           set -euo pipefail
@@ -58,23 +58,31 @@ jobs:
           import json, sys
           devices = json.load(sys.stdin)["devices"]
           ios = [(runtime, device) for runtime, entries in devices.items()
-                 if runtime == "com.apple.CoreSimulator.SimRuntime.iOS-27-0" for device in entries
-                 if device.get("isAvailable") and device["name"] == "iPhone 17"]
+                 if ".iOS-26-" in runtime for device in entries
+                 if device.get("isAvailable") and device["name"].startswith("iPhone")]
           if not ios:
               sys.exit("No available iPhone simulator was found")
-          runtime, device = ios[0]
+          runtime, device = max(ios, key=lambda item: (
+              int(item[0].split(".iOS-26-", 1)[1].split("-")[0]),
+              item[1]["name"] == "iPhone 17", item[1]["name"] == "iPhone 17 Pro",
+          ))
           print(runtime, device["deviceTypeIdentifier"], device["name"])
           ')
           read -r runtime model name <<< "$device"
           echo "Simulator: $name ($runtime)"
           git rev-parse HEAD
           udid=$(xcrun simctl create 'BothPls PR 84 cold launch' "$model" "$runtime")
-          cleanup() {
-            xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
-            xcrun simctl delete "$udid" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
+          echo "VERIFY_IPHONE_UDID=$udid" >> "$GITHUB_ENV"
           printf '%s\n%s\n' "$name" "$runtime" > "$evidence/simulator.txt"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+      - name: Record an iPhone cold launch
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/bothpls-cold-launch"
+          udid="$VERIFY_IPHONE_UDID"
           python3 -u - "$udid" "$evidence" "$RUNNER_TEMP" <<'PYTHON'
           import os
           import signal
@@ -92,8 +100,6 @@ jobs:
               print("simctl", " ".join(args), flush=True)
               return subprocess.run(cmd + args, check=check, timeout=timeout)
 
-          sim("boot", "@DEVICE@", timeout=45)
-          sim("bootstatus", "@DEVICE@", timeout=165)
           sim("ui", "@DEVICE@", "appearance", "light", check=False)
           sim("status_bar", "@DEVICE@", "override", "--time", "9:41", "--dataNetwork", "wifi",
               "--wifiMode", "active", "--wifiBars", "3", "--cellularMode", "active",
@@ -225,3 +231,10 @@ jobs:
           name: iphone-cold-launch-pr-84
           path: ${{ runner.temp }}/bothpls-cold-launch/
           if-no-files-found: error
+      - name: Remove the verification simulator
+        if: always() && env.VERIFY_IPHONE_UDID != ''
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          xcrun simctl shutdown "$VERIFY_IPHONE_UDID" || true
+          xcrun simctl delete "$VERIFY_IPHONE_UDID" || true
