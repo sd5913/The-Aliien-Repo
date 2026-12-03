@@ -57,15 +57,11 @@ jobs:
           import json, sys
           devices = json.load(sys.stdin)["devices"]
           ios = [(runtime, device) for runtime, entries in devices.items()
-                 if ".iOS-" in runtime for device in entries
-                 if device.get("isAvailable") and device["name"].startswith("iPhone")]
+                 if runtime == "com.apple.CoreSimulator.SimRuntime.iOS-27-2" for device in entries
+                 if device.get("isAvailable") and device["name"] == "iPhone 17"]
           if not ios:
               sys.exit("No available iPhone simulator was found")
-          runtime, device = max(ios, key=lambda item: (
-              tuple(map(int, item[0].rsplit(".iOS-", 1)[1].split("-"))),
-              item[1]["name"] == "iPhone 17 Pro",
-              item[1]["name"] == "iPhone 17",
-          ))
+          runtime, device = ios[0]
           print(runtime, device["deviceTypeIdentifier"], device["name"])
           ')
           read -r runtime model name <<< "$device"
