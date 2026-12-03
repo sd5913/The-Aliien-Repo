@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-cold-launch-pr-84
+  group: iphone-cold-launch-pr-84-signal-retry
   cancel-in-progress: true
 
 jobs:
@@ -46,6 +46,7 @@ jobs:
           test -f "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/public/index.html"
 
       - name: Record an iPhone cold launch
+        timeout-minutes: 5
         shell: bash
         run: |
           set -euo pipefail
@@ -57,7 +58,7 @@ jobs:
           import json, sys
           devices = json.load(sys.stdin)["devices"]
           ios = [(runtime, device) for runtime, entries in devices.items()
-                 if runtime == "com.apple.CoreSimulator.SimRuntime.iOS-27-2" for device in entries
+                 if runtime == "com.apple.CoreSimulator.SimRuntime.iOS-27-0" for device in entries
                  if device.get("isAvailable") and device["name"] == "iPhone 17"]
           if not ios:
               sys.exit("No available iPhone simulator was found")
@@ -68,32 +69,62 @@ jobs:
           echo "Simulator: $name ($runtime)"
           git rev-parse HEAD
           udid=$(xcrun simctl create 'BothPls PR 84 cold launch' "$model" "$runtime")
-          recorder=""
           cleanup() {
-            if [[ -n "$recorder" ]]; then kill -INT "$recorder" 2>/dev/null || true; fi
             xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
             xcrun simctl delete "$udid" >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
           printf '%s\n%s\n' "$name" "$runtime" > "$evidence/simulator.txt"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl ui "$udid" appearance light
-          xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
-          xcrun simctl install "$udid" "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl io "$udid" recordVideo --codec=h264 "$evidence/cold-launch.mp4" &
-          recorder=$!
-          sleep 1
-          xcrun simctl launch "$udid" org.sd5913.bothpls | tee "$evidence/launch-pids.txt"
-          sleep 2
-          xcrun simctl io "$udid" screenshot "$evidence/after-launch.png"
-          xcrun simctl terminate "$udid" org.sd5913.bothpls
-          sleep 1
-          xcrun simctl launch "$udid" org.sd5913.bothpls | tee -a "$evidence/launch-pids.txt"
-          sleep 2
-          kill -INT "$recorder"
-          wait "$recorder" || true
-          recorder=""
-          test -s "$evidence/cold-launch.mp4"
+          python3 -u - "$udid" "$evidence" "$RUNNER_TEMP" <<'PYTHON'
+          import os
+          import signal
+          import subprocess
+          import sys
+          import time
+          from pathlib import Path
+
+          udid, evidence, temporary = sys.argv[1:]
+          evidence = Path(evidence)
+          cmd = ["xcrun", "simctl"]
+
+          def sim(*arguments, timeout=40, check=True):
+              args = [word.replace("@DEVICE@", udid) for word in arguments]
+              print("simctl", " ".join(args), flush=True)
+              return subprocess.run(cmd + args, check=check, timeout=timeout)
+
+          sim("boot", "@DEVICE@", timeout=45)
+          sim("bootstatus", "@DEVICE@", timeout=165)
+          sim("ui", "@DEVICE@", "appearance", "light", check=False)
+          sim("status_bar", "@DEVICE@", "override", "--time", "9:41", "--dataNetwork", "wifi",
+              "--wifiMode", "active", "--wifiBars", "3", "--cellularMode", "active",
+              "--cellularBars", "4", "--batteryState", "unplugged", "--batteryLevel", "100", check=False)
+          sim("install", "@DEVICE@", str(Path(temporary) / "bothpls-ios/Build/Products/Debug-iphonesimulator/App.app"))
+          video = evidence / "cold-launch.mp4"
+          print("Begin recording", flush=True)
+          recorder = subprocess.Popen(cmd + ["io", udid, "recordVideo", "--codec=h264", str(video)],
+                                      start_new_session=True)
+          try:
+              time.sleep(2)
+              sim("launch", "@DEVICE@", "org.sd5913.bothpls")
+              time.sleep(2)
+              sim("io", "@DEVICE@", "screenshot", str(evidence / "after-launch.png"))
+              sim("terminate", "@DEVICE@", "org.sd5913.bothpls")
+              time.sleep(0.8)
+              sim("launch", "@DEVICE@", "org.sd5913.bothpls")
+              time.sleep(2)
+          finally:
+              if recorder.poll() is None:
+                  print("Finish recording", flush=True)
+                  os.killpg(recorder.pid, signal.SIGINT)
+                  try:
+                      recorder.wait(timeout=18)
+                  except subprocess.TimeoutExpired:
+                      recorder.kill()
+                      recorder.wait(timeout=5)
+                      print("The video recorder did not respond to SIGINT.", flush=True)
+          if not video.is_file() or not video.stat().st_size:
+              sys.exit("Simulator video is missing")
+          PYTHON
       - name: Extract the launch-screen frame
         shell: bash
         run: |
