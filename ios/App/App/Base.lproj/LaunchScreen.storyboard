@@ -26,8 +26,8 @@
                                 <rect key="frame" x="0.0" y="0.0" width="375" height="577"/>
                             </view>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" textAlignment="center" numberOfLines="2" translatesAutoresizingMaskIntoConstraints="NO" id="TXT-s0-iOS">
-                                <rect key="frame" x="125.75" y="191" width="140" height="68"/>
-                                <string key="text">从「都行」&#10;到「就它」</string>
+                                <rect key="frame" x="53.5" y="191" width="268" height="68"/>
+                                <string key="text">From “Any is fine”&#10;to “That’s the one”</string>
                                 <fontDescription key="fontDescription" type="system" weight="heavy" pointSize="28"/>
                                 <color key="textColor" red="0.553" green="0.459" blue="0.604" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                             </label>
@@ -59,9 +59,10 @@
                             <constraint firstItem="ANC-s0-iOS" firstAttribute="leading" secondItem="snD-IY-ifK" secondAttribute="leading" id="SPO-l0-iOS"/>
                             <constraint firstItem="ANC-s0-iOS" firstAttribute="trailing" secondItem="snD-IY-ifK" secondAttribute="trailing" id="SPO-r0-iOS"/>
                             <constraint firstItem="ANC-s0-iOS" firstAttribute="height" secondItem="snD-IY-ifK" secondAttribute="height" multiplier="0.337" id="SPO-h0-iOS"/>
-                            <!-- The closing corner quote leaves extra space to the right of the visible text. -->
-                            <constraint firstItem="TXT-s0-iOS" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" constant="8.25" id="SLO-x0-iOS"/>
+                            <constraint firstItem="TXT-s0-iOS" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="SLO-x0-iOS"/>
                             <constraint firstItem="TXT-s0-iOS" firstAttribute="centerY" secondItem="ANC-s0-iOS" secondAttribute="bottom" id="SLO-y0-iOS"/>
+                            <constraint firstItem="TXT-s0-iOS" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="snD-IY-ifK" secondAttribute="leading" constant="16" id="SLO-l0-iOS"/>
+                            <constraint firstItem="snD-IY-ifK" firstAttribute="trailing" relation="greaterThanOrEqual" secondItem="TXT-s0-iOS" secondAttribute="trailing" constant="16" id="SLO-r0-iOS"/>
                             <constraint firstItem="ANC-b0-iOS" firstAttribute="top" secondItem="snD-IY-ifK" secondAttribute="top" id="BPO-t0-iOS"/>
                             <constraint firstItem="ANC-b0-iOS" firstAttribute="leading" secondItem="snD-IY-ifK" secondAttribute="leading" id="BPO-l0-iOS"/>
                             <constraint firstItem="ANC-b0-iOS" firstAttribute="trailing" secondItem="snD-IY-ifK" secondAttribute="trailing" id="BPO-r0-iOS"/>
