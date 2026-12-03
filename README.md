@@ -6,7 +6,7 @@ BothPls is an interactive web app that helps people choose between products, sty
 
 Built by **The Aliien**, a two-person team, for **SD5913 Creative Programming**.
 
-- **Status:** Core functionality implemented; iteration and user testing ongoing
+- **Status:** Core functionality implemented. User feedback and remaining checks are documented below.
 - **Application version:** 1.5.0
 - **Requirements baseline:** PRD v1.6, corrected baseline and pending requirements
 - **Primary platform:** Mobile web
@@ -173,30 +173,15 @@ npm run preview
 
 ## 9. Timeline and Progress
 
-Historical milestones below come from the [Notion project record](https://app.notion.com/p/420804a7ab24800eb436ea7c0e4db959). Earlier milestones describe the development process; the implemented features above describe the current application.
+Open the [BothPls Delivery Board in Notion](https://app.notion.com/p/42b804a7ab248126a3f9fd078e5c7fda?v=42b804a7ab2481929e2f000cf16a0865) to see the dated tutor reviews, team tasks, owners, and linked PRs. The link opens the **Delivery dates** view.
 
-| Date | Work |
+| Class week (2026) | Delivery and evidence |
 | --- | --- |
-| 29 October 2026 | PRD v0.5: defined the create, vote, and comment modules |
-| 31 October 2026 | PRD v1.0: organised comment permissions, deletion rules, and technology choices |
-| 1 November 2026 | PRD v1.1: restructured the requirements document |
-| 9 November 2026 | PRD v1.2: fixed voting to single choice and revised creator and participant flows |
-| 14 November 2026 | Supabase backend launch stage recorded |
-| 15 November 2026 | Cloudflare Pages and GitHub Actions deployment stage recorded |
-| 18–22 November 2026 | Iteration on languages, share tickets, voting, and results |
-| 26 November 2026 | Updated authentication documentation and organised the corrected v1.6 PRD and version collection |
-
-The [Notion task board](https://app.notion.com/p/ebf804a7ab24836f98fa819ae8c1068e) records the project scaffold, core interactions, cloud deployment, voting-page changes, and data-loading fixes as complete. Login security, sharing, results, debugging, and documentation have ongoing tasks.
-
-The schedule below uses task dates rather than verified completion dates. Status and schedule corrections supplied by the team on 26 November 2026 are included.
-
-| Scheduled date | Task | Status |
-| --- | --- | --- |
-| 22 November 2026 | Sound-effect revisions and bubble-sound research | Completed |
-| 24 November 2026 | User-testing questionnaire preparation | Completed |
-| 26–30 November 2026 | Invite users to try the app and collect feedback | In progress |
-| 3 December 2026 | Consolidate real-user feedback | In progress |
-| 3 December 2026 | Update the public Notion project page | Not started |
+| 5 November | Built a local prototype for creating polls and voting. [Prototype commit](https://github.com/sd5913/The-Aliien-Repo/commit/d68c96c) |
+| 12 November | Refined poll creation and settings, then integrated Supabase and deployed the web app. [UI PR](https://github.com/sd5913/The-Aliien-Repo/pull/1) · [Deployment PR](https://github.com/sd5913/The-Aliien-Repo/pull/3) |
+| 19 November | Improved sharing and voting. Formative feedback prioritised restoring votes and comments after sign-in and reload. [Sharing PR](https://github.com/sd5913/The-Aliien-Repo/pull/9) · [Formative review](https://github.com/sd5913/The-Aliien-Repo/issues/4) |
+| 26 November | Prepared the web delivery candidate, added result sound effects, and prepared the feedback questionnaire. [Web fixes](https://github.com/sd5913/The-Aliien-Repo/pull/64) · [Sound effects](https://github.com/sd5913/The-Aliien-Repo/pull/53) |
+| 3 December | Merged fixes for vote form recovery, comment handling and the submit button. The Cloudflare Pages deployment succeeded. [Form recovery](https://github.com/sd5913/The-Aliien-Repo/pull/71) · [Deployment run](https://github.com/sd5913/The-Aliien-Repo/actions/runs/46953471366) |
 
 ## 10. Team Contributions
 
@@ -219,7 +204,11 @@ Existing test suites cover:
 - **Browser flows:** authentication entry points, voting, poll management, images, layouts, and profile synchronisation.
 - **Database permissions:** account and ownership checks, comment permissions, and rejection of invalid operations.
 
-User testing focuses on whether people can understand the create–share–vote–review flow, complete sign-in and resume their action, understand vote changes and comment visibility, and comfortably use the mobile layout and sharing features.
+### User testing results
+
+The notes record a successful disposable-poll trial on OPPO Android using Chrome and the built-in browser. Testers reported difficulty reaching Submit, accidental option changes, and an iPhone 15 Pro layout issue. Subsequent changes pinned Submit and improved vote and comment recovery. The iPhone 15 Pro layout and accidental option changes still need a documented retest. [Submit button PR](https://github.com/sd5913/The-Aliien-Repo/pull/73) · [Recovery PR](https://github.com/sd5913/The-Aliien-Repo/pull/71)
+
+The [Notion testing summary](https://app.notion.com/p/420804a7ab24800eb436ea7c0e4db959) covers 32 feedback entries. The number of individual testers, exact trial date and build were not recorded in the test notes. Feedback forms are available in [Chinese](https://wj.qq.com/s2/28781438/zg2n/) and [English](https://wj.qq.com/s2/28781528/op3v/).
 
 ### Try the voting flow with a disposable poll
 
@@ -232,13 +221,6 @@ User testing focuses on whether people can understand the create–share–vote�
 Unsubmitted comment drafts stay in the current browser. Submitted comments are stored with the vote.
 
 The [Playwright trial](tools/browser/tests/poll-trial.spec.mjs) checks this comment flow on an unlisted test poll with a simulated sign-in and backend.
-
-The questionnaires are complete, and user testing is scheduled for **26–30 November 2026**:
-
-- [Chinese feedback questionnaire](https://wj.qq.com/s2/28781438/zg2n/)
-- [English feedback questionnaire](https://wj.qq.com/s2/28781528/op3v/)
-
-Participant counts, aggregated findings, and final conclusions will be added after feedback is reviewed. The presence of test suites does not indicate that every deployment or device has passed acceptance testing.
 
 ## 12. Current Limitations and Next Steps
 
