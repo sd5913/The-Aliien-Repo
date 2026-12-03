@@ -1,19 +1,20 @@
-name: iOS Simulator
+name: iPhone cold launch PR 84
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: [ci/pr-84-iphone-cold-launch]
+    paths: ['.github/workflows/ios-simulator.yml']
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-simulator-${{ github.event.pull_request.number }}
+  group: iphone-cold-launch-pr-84
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build unsigned iOS simulator app
+    name: Capture a fresh iPhone cold launch
     runs-on: xcode-27
     timeout-minutes: 25
     env:
@@ -23,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: 7bf3481fe425a3c78c9ef21f912932a8d435c9fb
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -43,3 +44,157 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
           test -x "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/App"
           test -f "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/public/index.html"
+
+      - name: Record an iPhone cold launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/bothpls-cold-launch"
+          mkdir -p "$evidence"
+          xcrun simctl list devices available
+          xcrun simctl list runtimes
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = [(runtime, device) for runtime, entries in devices.items()
+                 if ".iOS-" in runtime for device in entries
+                 if device.get("isAvailable") and device["name"].startswith("iPhone")]
+          if not ios:
+              sys.exit("No available iPhone simulator was found")
+          runtime, device = max(ios, key=lambda item: (
+              tuple(map(int, item[0].rsplit(".iOS-", 1)[1].split("-"))),
+              item[1]["name"] == "iPhone 17 Pro",
+              item[1]["name"] == "iPhone 17",
+          ))
+          print(runtime, device["deviceTypeIdentifier"], device["name"])
+          ')
+          read -r runtime model name <<< "$device"
+          echo "Simulator: $name ($runtime)"
+          git rev-parse HEAD
+          udid=$(xcrun simctl create 'BothPls PR 84 cold launch' "$model" "$runtime")
+          recorder=""
+          cleanup() {
+            if [[ -n "$recorder" ]]; then kill -INT "$recorder" 2>/dev/null || true; fi
+            xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+            xcrun simctl delete "$udid" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          printf '%s\n%s\n' "$name" "$runtime" > "$evidence/simulator.txt"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance light
+          xcrun simctl status_bar "$udid" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
+          xcrun simctl install "$udid" "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl io "$udid" recordVideo --codec=h264 "$evidence/cold-launch.mp4" &
+          recorder=$!
+          sleep 1
+          xcrun simctl launch "$udid" org.sd5913.bothpls | tee "$evidence/launch-pids.txt"
+          sleep 2
+          xcrun simctl io "$udid" screenshot "$evidence/after-launch.png"
+          xcrun simctl terminate "$udid" org.sd5913.bothpls
+          sleep 1
+          xcrun simctl launch "$udid" org.sd5913.bothpls | tee -a "$evidence/launch-pids.txt"
+          sleep 2
+          kill -INT "$recorder"
+          wait "$recorder" || true
+          recorder=""
+          test -s "$evidence/cold-launch.mp4"
+      - name: Extract the launch-screen frame
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/bothpls-cold-launch"
+          cat > "$RUNNER_TEMP/launch-frame.swift" <<'SWIFT'
+          import AVFoundation
+          import AppKit
+
+          let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+          let asset = AVURLAsset(url: directory.appendingPathComponent("cold-launch.mp4"))
+          let duration = try await asset.load(.duration).seconds
+          let scanner = AVAssetImageGenerator(asset: asset)
+          scanner.appliesPreferredTrackTransform = true
+          scanner.maximumSize = CGSize(width: 260, height: 560)
+          scanner.requestedTimeToleranceBefore = .zero
+          scanner.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 30)
+
+          func score(_ image: CGImage) -> Int {
+              let width = image.width
+              let height = image.height
+              guard width < height else { return 0 }
+              var pixels = [UInt8](repeating: 0, count: width * height * 4)
+              let drawn = pixels.withUnsafeMutableBytes { bytes in
+                  guard let context = CGContext(data: bytes.baseAddress, width: width, height: height,
+                                                bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                  else { return false }
+                  context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                  return true
+              }
+              guard drawn else { return 0 }
+
+              func scoreInOrientation(flipped: Bool) -> Int {
+                  func pixel(_ x: Int, _ y: Int) -> (Int, Int, Int) {
+                      let row = flipped ? height - y - 1 : y
+                      let index = (row * width + x) * 4
+                      return (Int(pixels[index]), Int(pixels[index + 1]), Int(pixels[index + 2]))
+                  }
+                  let (tr, tg, tb) = pixel(width / 8, height / 8)
+                  let (br, bg, bb) = pixel(width * 9 / 10, height * 3 / 4)
+                  guard tr > 219, tg > 210, tb > 232, br < 230, bg > 218, bb > 235 else { return 0 }
+                  let backgroundError = abs(tr - 238) + abs(tg - 233) + abs(tb - 252)
+                                      + abs(br - 212) + abs(bg - 238) + abs(bb - 253)
+                  var slogan = 0
+                  var wordmark = 0
+                  for y in (height * 27 / 100)..<(height * 40 / 100) {
+                      for x in (width / 4)..<(width * 3 / 4) {
+                          let (r, g, b) = pixel(x, y)
+                          if abs(r - 141) + abs(g - 117) + abs(b - 154) < 36 { slogan += 1 }
+                      }
+                  }
+                  for y in (height * 81 / 100)..<(height * 91 / 100) {
+                      for x in (width / 4)..<(width * 3 / 4) {
+                          let (r, g, b) = pixel(x, y)
+                          if r < 100 && g < 65 && b > 80 && b > r + 38 { wordmark += 1 }
+                      }
+                  }
+                  guard slogan > 160, wordmark > 110 else { return 0 }
+                  return slogan + wordmark - backgroundError * 4
+              }
+              return max(scoreInOrientation(flipped: false), scoreInOrientation(flipped: true))
+          }
+
+          var best: (score: Int, time: CMTime)? = nil
+          for frame in 0..<Int(duration * 60) {
+              let time = CMTime(value: Int64(frame), timescale: 60)
+              var actual = CMTime.zero
+              guard let image = try? scanner.copyCGImage(at: time, actualTime: &actual) else { continue }
+              let value = score(image)
+              if value > (best?.score ?? 0) { best = (value, actual) }
+          }
+          guard let best else {
+              FileHandle.standardError.write(Data("No complete branded launch frame was detected in the recording.\n".utf8))
+              exit(1)
+          }
+
+          let exporter = AVAssetImageGenerator(asset: asset)
+          exporter.appliesPreferredTrackTransform = true
+          exporter.requestedTimeToleranceBefore = .zero
+          exporter.requestedTimeToleranceAfter = .zero
+          let image = try exporter.copyCGImage(at: best.time, actualTime: nil)
+          let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+          try png.write(to: directory.appendingPathComponent("iphone-cold-launch.png"))
+          print("Selected simulator frame at \(best.time.seconds)s (\(image.width) × \(image.height))")
+          SWIFT
+          xcrun swift "$RUNNER_TEMP/launch-frame.swift" "$evidence"
+          sips -Z 920 "$evidence/iphone-cold-launch.png" --out "$evidence/iphone-cold-launch-preview.png"
+          sips -Z 920 "$evidence/after-launch.png" --out "$evidence/after-launch-preview.png"
+          shasum -a 256 "$evidence/"*.png
+          base64 < "$evidence/iphone-cold-launch-preview.png" | tr -d '\n' | fold -w 1024 | sed 's/^/COLD_CAPTURE_PNG:/'
+          base64 < "$evidence/after-launch-preview.png" | tr -d '\n' | fold -w 1024 | sed 's/^/COLD_AFTER_PNG:/'
+      - name: Upload iPhone launch evidence
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: iphone-cold-launch-pr-84
+          path: ${{ runner.temp }}/bothpls-cold-launch/
+          if-no-files-found: error
