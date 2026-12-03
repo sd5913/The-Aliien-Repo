@@ -28,18 +28,18 @@ const LocaleContext = createContext<Localization | null>(null);
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState(() => readLocalePreference(isIosApp));
   const locale = preference === "system" ? iosLocale(window.bothPlsBundleLocalization) : preference;
+  const messages = useMemo(() => createLocalization(locale), [locale]);
   const localization = useMemo(() => {
-    const messages = createLocalization(locale);
     const languageOptions: LanguageOption[] = languages.map(value => ({ value, label: languageNames[value], lang: value }));
-    if (isIosApp) languageOptions.unshift({ value: "system", label: messages.t("app.followIPhoneLanguage"), lang: locale });
+    if (isIosApp) languageOptions.unshift({ value: "system", label: messages.t("app.followIPhoneLanguage"), lang: messages.locale });
     return { ...messages, preference, setPreference, languageOptions };
-  }, [locale, preference]);
+  }, [messages, preference]);
 
   useLayoutEffect(() => {
     document.documentElement.lang = locale;
-    document.title = localization.t("app.title");
-    document.querySelector('meta[name="description"]')?.setAttribute("content", localization.t("app.description"));
-  }, [locale, localization]);
+    document.title = messages.t("app.title");
+    document.querySelector('meta[name="description"]')?.setAttribute("content", messages.t("app.description"));
+  }, [locale, messages]);
 
   useLayoutEffect(() => {
     try {
