@@ -8,6 +8,7 @@ const copiedUrl = publicOrigin + pollPath;
 async function mockSharingBridge(page, value) {
   await page.addInitScript(value => {
     window.CapacitorCustomPlatform = { name: 'ios' };
+    window.bothPlsBundleLocalization = 'zh-Hans';
     const clipboard = window.mockPollClipboard = { value, revision: 1, reads: [], copies: [], saves: [] };
     const app = window.mockAppUtilities = { settingsOpens: 0, deadlineCalls: [], notificationChanges: [] };
     window.Capacitor = {

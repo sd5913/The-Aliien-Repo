@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { formatNumber, translate, type MessageKey, type MessageValues } from "./catalog";
-import { localeStorageKey, readLocale, type Locale } from "./locale";
+import { isIosApp } from "../lib/platform";
+import { iosLocale, languageNames, languages, localeStorageKey, readLocalePreference, type Locale, type LocalePreference } from "./locale";
 
 function createLocalization(locale: Locale) {
   const plurals = new Intl.PluralRules(locale);
@@ -16,23 +17,38 @@ function createLocalization(locale: Locale) {
   };
 }
 
-type Localization = ReturnType<typeof createLocalization> & { setLocale: (locale: Locale) => void };
+type LanguageOption = { value: LocalePreference; label: string; lang: Locale };
+type Localization = ReturnType<typeof createLocalization> & {
+  preference: LocalePreference;
+  setPreference: (value: LocalePreference) => void;
+  languageOptions: LanguageOption[];
+};
 const LocaleContext = createContext<Localization | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState(readLocale);
-  const localization = useMemo(() => ({ ...createLocalization(locale), setLocale }), [locale]);
+  const [preference, setPreference] = useState(() => readLocalePreference(isIosApp));
+  const locale = preference === "system" ? iosLocale(window.bothPlsBundleLocalization) : preference;
+  const localization = useMemo(() => {
+    const messages = createLocalization(locale);
+    const languageOptions: LanguageOption[] = languages.map(value => ({ value, label: languageNames[value], lang: value }));
+    if (isIosApp) languageOptions.unshift({ value: "system", label: messages.t("app.followIPhoneLanguage"), lang: locale });
+    return { ...messages, preference, setPreference, languageOptions };
+  }, [locale, preference]);
 
   useLayoutEffect(() => {
     document.documentElement.lang = locale;
     document.title = localization.t("app.title");
     document.querySelector('meta[name="description"]')?.setAttribute("content", localization.t("app.description"));
+  }, [locale, localization]);
+
+  useLayoutEffect(() => {
     try {
-      window.localStorage.setItem(localeStorageKey, locale);
+      if (preference === "system") window.localStorage.removeItem(localeStorageKey);
+      else window.localStorage.setItem(localeStorageKey, preference);
     } catch {
       // The current language remains selected until the page is reloaded.
     }
-  }, [locale, localization]);
+  }, [preference]);
 
   return <LocaleContext.Provider value={localization}>{children}</LocaleContext.Provider>;
 }
