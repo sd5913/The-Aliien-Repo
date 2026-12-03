@@ -1,97 +1,141 @@
-name: Inspect iPhone cold launch PR 84
+name: Diagnose iPhone cold launch PR 84
+
 on:
   push:
     branches: [ci/pr-84-iphone-cold-launch]
     paths: ['.github/workflows/ios-simulator.yml']
+
 permissions:
-  actions: read
   contents: read
+
+concurrency:
+  group: iphone-cold-launch-pr-84-diagnosis
+  cancel-in-progress: true
+
 jobs:
-  inspect:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+  build:
+    name: Capture a fresh iPhone cold launch
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
+      VITE_PUBLIC_APP_ORIGIN: https://bothpls.example
     steps:
-      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          github-token: ${{ github.token }}
-          run-id: 47024472188
-          artifact-ids: 15680413664
-          path: recording
-      - name: Decode and inspect the real simulator recording
+          ref: 7bf3481fe425a3c78c9ef21f912932a8d435c9fb
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check native nonce generation
+        run: |
+          xcodebuild -version
+          xcrun swiftc ios/App/App/AppleNonce.swift tools/ios/AppleNonceCheck.swift -o "$RUNNER_TEMP/apple-nonce-check"
+          "$RUNNER_TEMP/apple-nonce-check"
+      - run: npm run ios:sync
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/bothpls-ios" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+          test -x "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/App"
+          test -f "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/public/index.html"
+
+      - name: Boot a fresh iPhone simulator
+        timeout-minutes: 4
         shell: bash
         run: |
-          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          ffprobe -v error -show_entries format=duration:stream=width,height,avg_frame_rate -of default=noprint_wrappers=1 recording/cold-launch.mp4
-          cat recording/simulator.txt
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          import subprocess
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/bothpls-cold-launch"
+          mkdir -p "$evidence"
+          xcrun simctl list devices available
+          xcrun simctl list runtimes
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = [(runtime, device) for runtime, entries in devices.items()
+                 if ".iOS-26-" in runtime for device in entries
+                 if device.get("isAvailable") and device["name"].startswith("iPhone")]
+          if not ios:
+              sys.exit("No available iPhone simulator was found")
+          runtime, device = max(ios, key=lambda item: (
+              int(item[0].split(".iOS-26-", 1)[1].split("-")[0]),
+              item[1]["name"] == "iPhone 17", item[1]["name"] == "iPhone 17 Pro",
+          ))
+          print(runtime, device["deviceTypeIdentifier"], device["name"])
+          ')
+          read -r runtime model name <<< "$device"
+          echo "Simulator: $name ($runtime)"
+          git rev-parse HEAD
+          udid=$(xcrun simctl create 'BothPls PR 84 cold launch' "$model" "$runtime")
+          echo "VERIFY_IPHONE_UDID=$udid" >> "$GITHUB_ENV"
+          printf '%s\n%s\n' "$name" "$runtime" > "$evidence/simulator.txt"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+      - name: Inspect the installed iOS app and capture launch diagnostics
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/bothpls-cold-launch"
+          app="$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app"
+          /usr/libexec/PlistBuddy -c 'Print :UILaunchStoryboardName' "$app/Info.plist"
+          find "$app" -iname '*LaunchScreen*' -o -iname '*capacit*config*'
+          python3 -u - "$VERIFY_IPHONE_UDID" "$app" "$evidence" <<'PYTHON'
+          import glob, pathlib, subprocess, sys, time
 
-          video = "recording/cold-launch.mp4"
-          width, height = 100, 216
-          rate = 15
-          data = subprocess.check_output(["ffmpeg", "-loglevel", "error", "-i", video, "-vf",
-                                          f"fps={rate},scale={width}:{height}",
-                                          "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
-          size = width * height * 3
-          frames = [memoryview(data)[i:i+size] for i in range(0, len(data), size)]
-          print(f"Decoded {len(frames)} simulator frames at {rate} frames/s")
-          samples = [(y * width + x) * 3 for y in range(3, height - 3, 7)
-                     for x in range(3, width - 3, 7)]
+          udid, app, evidence = sys.argv[1:]
+          bundle = "org.sd5913.bothpls"
+          folder = pathlib.Path(evidence)
 
-          def differences(a, b):
-              return sum(abs(a[i+c]-b[i+c]) for i in samples for c in range(3)) / (3*len(samples))
+          def sim(*args, timeout=45, check=True, capture=False):
+              cmd = ["xcrun", "simctl", args[0], udid, *args[1:]]
+              print("simctl", *args, flush=True)
+              return subprocess.run(cmd, timeout=timeout, check=check,
+                                    text=True, capture_output=capture)
 
-          def palette(frame):
-              def rgb(x, y):
-                  i = (y*width + x)*3
-                  return frame[i], frame[i+1], frame[i+2]
-
-              def count(area, condition):
-                  xs, ys = area
-                  return sum(condition(*rgb(x, y)) for y in ys for x in xs)
-
-              top = count((range(5,95,9),range(15,52,8)), lambda r,g,b: r>214 and g>207 and b>225)
-              bottom = count((range(55,95,8),range(135,175,8)), lambda r,g,b: 172<r<236 and g>212 and b>230 and b-r>12)
-              purple = count((range(20,82),range(159,207)), lambda r,g,b: r<140 and g<100 and b>r+28 and b>76)
-              slogan = count((range(18,82),range(45,96)), lambda r,g,b: 85<r<177 and 65<g<165 and 115<b<199 and b>g+6)
-              return top*8 + bottom*10 + purple + slogan, (top,bottom,purple,slogan)
-
-          scored = [(palette(frame), number) for number, frame in enumerate(frames)]
-          ranked = sorted(scored, reverse=True)
-          marks=[]
-          last=frames[0]
-          for idx, frame in enumerate(frames):
-              if idx == 0 or differences(frame,last)>5.0:
-                  marks.append(idx)
-                  last=frame
-          periodic = list(range(0,len(frames),15))
-          best = sorted({number for _,number in ranked[:24]})
-          print("Likely startup samples:", [(round(number/rate,3),score) for score,number in ranked[:16]])
-          def write_sheet(indices, name):
-              columns=8
-              rows=(len(indices)+columns-1)//columns
-              sheet_width=columns*(width+3)
-              sheet_height=rows*(height+3)
-              ppm=bytearray([235])*(sheet_width*sheet_height*3)
-              for pos,idx in enumerate(indices):
-                  x=(pos%columns)*(width+3)
-                  y=(pos//columns)*(height+3)
-                  for row in range(height):
-                      offset=((y+row)*sheet_width+x)*3
-                      ppm[offset:offset+width*3]=frames[idx][row*width*3:(row+1)*width*3]
-              out=Path(name+".ppm")
-              out.write_bytes(f"P6\n{sheet_width} {sheet_height}\n255\n".encode()+ppm)
-              subprocess.run(["ffmpeg","-loglevel","error","-y","-i",str(out),"-frames:v","1","-q:v","3",name+".jpg"],check=True)
-              print(name,[(round(idx/rate,3),idx) for idx in indices])
-          write_sheet(sorted(set(marks+periodic+best))[:72],"timeline")
-          write_sheet(best,"ranked")
-          for pos, (_, index) in enumerate(ranked[:3]):
-              subprocess.run(["ffmpeg","-loglevel","error","-y","-ss",str(index/rate),"-i",video,
-                              "-frames:v","1","-vf","scale=-2:920",f"candidate-{pos}.png"],check=True)
+          sim("install", app)
+          sim("launch", "--wait-for-debugger", bundle, check=False)
+          time.sleep(4)
+          sim("io", "screenshot", str(folder / "system-launch.png"), check=False)
+          sim("terminate", bundle, check=False)
+          sim("uninstall", bundle)
+          sim("install", app)
+          sim("launch", bundle)
+          time.sleep(18)
+          sim("io", "screenshot", str(folder / "app-after-launch.png"), check=False)
+          try:
+              log = sim("spawn", "log", "show", "--last", "4m", "--style", "compact", "--predicate",
+                        'process == "App" OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "org.sd5913.bothpls")',
+                        timeout=35,check=False,capture=True)
+              (folder / "simulator-log.txt").write_text(log.stdout + log.stderr)
+              for line in log.stdout.splitlines()[-220:]:
+                  print(line)
+          except subprocess.TimeoutExpired:
+              print("Reading simulator logs timed out.")
           PYTHON
-          ffmpeg -loglevel error -y -i recording/after-launch.png -frames:v 1 -vf 'scale=-2:920' after.png
-          for file in timeline.jpg ranked.jpg candidate-0.png candidate-1.png candidate-2.png after.png; do
-            echo "Checksum: $(sha256sum "$file")"
-            base64 -w 900 "$file" | sed "s/^/FRAME-$file:/"
+          for name in system-launch app-after-launch; do
+            if [[ -s "$evidence/$name.png" ]]; then
+              sips -Z 900 "$evidence/$name.png" --out "$evidence/$name-preview.png"
+              base64 < "$evidence/$name-preview.png" | tr -d '\n' | fold -w 900 | sed "s/^/DIAG-$name:/"
+              echo
+            fi
           done
+      - name: Upload iPhone launch evidence
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: iphone-cold-launch-pr-84
+          path: ${{ runner.temp }}/bothpls-cold-launch/
+          if-no-files-found: error
+      - name: Remove the verification simulator
+        if: always() && env.VERIFY_IPHONE_UDID != ''
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          xcrun simctl shutdown "$VERIFY_IPHONE_UDID" || true
+          xcrun simctl delete "$VERIFY_IPHONE_UDID" || true
