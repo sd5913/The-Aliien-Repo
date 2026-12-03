@@ -173,6 +173,8 @@ npm run preview
 
 ## 9. Timeline and Progress
 
+Open the [BothPls Delivery Board in Notion](https://app.notion.com/p/42b804a7ab248126a3f9fd078e5c7fda?v=42b804a7ab2481929e2f000cf16a0865) to see the dated tutor reviews, team tasks, owners, and linked PRs. The link opens the **Delivery dates** view.
+
 | Class week (2026) | Delivery and evidence |
 | --- | --- |
 | 5 November | Built a local prototype for creating polls and voting. [Prototype commit](https://github.com/sd5913/The-Aliien-Repo/commit/d68c96c) |
@@ -180,8 +182,6 @@ npm run preview
 | 19 November | Improved sharing and voting. Formative feedback prioritised restoring votes and comments after sign-in and reload. [Sharing PR](https://github.com/sd5913/The-Aliien-Repo/pull/9) · [Formative review](https://github.com/sd5913/The-Aliien-Repo/issues/4) |
 | 26 November | Prepared the web delivery candidate, added result sound effects, and prepared the feedback questionnaire. [Web fixes](https://github.com/sd5913/The-Aliien-Repo/pull/64) · [Sound effects](https://github.com/sd5913/The-Aliien-Repo/pull/53) |
 | 3 December | Merged fixes for vote form recovery, comment handling and the submit button. The Cloudflare Pages deployment succeeded. [Form recovery](https://github.com/sd5913/The-Aliien-Repo/pull/71) · [Deployment run](https://github.com/sd5913/The-Aliien-Repo/actions/runs/46953471366) |
-
-See the [detailed weekly delivery notes](https://app.notion.com/p/420804a7ab24800eb436ea7c0e4db959) for feedback, follow-up and owners, and the [Notion task board](https://app.notion.com/p/ebf804a7ab24836f98fa819ae8c1068e) for assignments.
 
 ## 10. Team Contributions
 
