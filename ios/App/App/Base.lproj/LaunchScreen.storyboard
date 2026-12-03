@@ -27,7 +27,7 @@
                             </view>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" textAlignment="center" numberOfLines="2" translatesAutoresizingMaskIntoConstraints="NO" id="TXT-s0-iOS">
                                 <rect key="frame" x="53.5" y="191" width="268" height="68"/>
-                                <string key="text">From “Any is fine”&#10;to “That’s the one”</string>
+                                <string key="text">Any one&#10;The ONE</string>
                                 <fontDescription key="fontDescription" type="system" weight="heavy" pointSize="28"/>
                                 <color key="textColor" red="0.553" green="0.459" blue="0.604" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                             </label>
