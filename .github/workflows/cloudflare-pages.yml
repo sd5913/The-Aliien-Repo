@@ -34,6 +34,16 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
+      - name: Check iPhone and browser language preferences
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
+        run: |
+          node --experimental-strip-types --test src/i18n/*.test.mjs
+          npm ci --prefix tools/browser
+          cd tools/browser
+          npx playwright install --with-deps chromium
+          npm test -- ios-language.spec.mjs
       - name: Check Pages SPA output
         run: test -f dist/index.html && test ! -f dist/404.html
       - name: Test backend prerequisite checks

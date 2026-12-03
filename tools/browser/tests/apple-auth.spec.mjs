@@ -48,6 +48,7 @@ test.describe('Apple web sign-in', () => {
 async function mockNativeBridge(page, responses) {
   await page.addInitScript(values => {
     window.CapacitorCustomPlatform = { name: 'ios' };
+    window.bothPlsBundleLocalization = 'zh-Hans';
     window.Capacitor = {
       PluginHeaders: [{ name: 'AppleSignIn', methods: [{ name: 'authorize', rtype: 'promise' }] }],
       nativePromise: async (plugin, method) => {

@@ -1,12 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AppIcon } from "../components/ui/AppIcon";
 import { useLocale } from "./LocaleProvider";
-import { languageNames, type Locale } from "./locale";
-
-const languages = Object.keys(languageNames) as Locale[];
+import { languageNames } from "./locale";
 
 export function LanguageSelect() {
-  const { locale, setLocale, t } = useLocale();
+  const { locale, preference, setPreference, languageOptions, t } = useLocale();
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -43,10 +41,10 @@ export function LanguageSelect() {
         <AppIcon name={open ? "chevronDown" : "chevronRight"} size={18} inheritColor />
       </button>
       <div className="settings-language-options" id={optionsId} role="group" aria-label={t("app.language")} hidden={!open}>
-        {languages.map((language) => (
-          <button key={language} className="settings-language-option" type="button" lang={language} aria-pressed={locale === language}
-            onClick={() => { setLocale(language); closeAndFocus(); }}>
-            {languageNames[language]}
+        {languageOptions.map(({ value, label, lang }) => (
+          <button key={value} className="settings-language-option" type="button" lang={lang} aria-pressed={preference === value}
+            onClick={() => { setPreference(value); closeAndFocus(); }}>
+            {label}
             <span className="settings-language-indicator" aria-hidden="true" />
           </button>
         ))}
