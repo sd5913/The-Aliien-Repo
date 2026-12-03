@@ -1,0 +1,155 @@
+name: PR 88 iPhone language verification
+
+on:
+  push:
+    branches: [ci/pr-88-iphone-language-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  cold-launch:
+    name: iPhone first launch (${{ matrix.lang }})
+    runs-on: macos-26
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lang: en
+            region: en_US
+            vision: en-US
+            pattern: decide|choose together|start a poll
+          - lang: zh-Hans
+            region: zh_CN
+            vision: zh-Hans
+            pattern: 一个人难选|一起选|发起投票
+          - lang: ko
+            region: ko_KR
+            vision: ko-KR
+            pattern: 고르기|함께 골라|투표 시작
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
+      VITE_PUBLIC_APP_ORIGIN: https://bothpls.example
+      LANGUAGE_CODE: ${{ matrix.lang }}
+      REGION_CODE: ${{ matrix.region }}
+      VISION_LANGUAGE: ${{ matrix.vision }}
+      WELCOME_PATTERN: ${{ matrix.pattern }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      - name: Build the combined app
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/bothpls-ios" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+          app="$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app"
+          test -f "$app/public/index.html"
+          test -d "$app/zh-Hans.lproj"
+          test -d "$app/ko.lproj"
+      - name: Start an iPhone and set its system language
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pr88-evidence"
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/available.json"
+          read -r runtime model < <(python3 - "$RUNNER_TEMP/available.json" <<'PY'
+          import json, sys
+          devices = json.load(open(sys.argv[1]))["devices"]
+          options = [
+              (runtime, device)
+              for runtime, entries in devices.items() if ".iOS-" in runtime
+              for device in entries
+              if device.get("isAvailable") and device["name"] == "iPhone 17"
+          ]
+          if not options:
+              sys.exit("No iPhone 17 simulator is available")
+          runtime, device = max(options, key=lambda item: tuple(map(int, item[0].split(".iOS-")[1].split("-"))))
+          print(runtime, device["deviceTypeIdentifier"])
+          PY
+          )
+          udid=$(xcrun simctl create "BothPls PR 88 $LANGUAGE_CODE" "$model" "$runtime")
+          echo "PR88_SIMULATOR=$udid" >> "$GITHUB_ENV"
+          echo "iPhone 17 $runtime $udid" | tee "$RUNNER_TEMP/pr88-evidence/simulator.txt"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          xcrun simctl spawn "$udid" defaults write NSGlobalDomain AppleLanguages -array "$LANGUAGE_CODE"
+          xcrun simctl spawn "$udid" defaults write NSGlobalDomain AppleLocale -string "$REGION_CODE"
+          xcrun simctl shutdown "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          xcrun simctl spawn "$udid" defaults read NSGlobalDomain AppleLanguages | tee -a "$RUNNER_TEMP/pr88-evidence/simulator.txt"
+          xcrun simctl spawn "$udid" defaults read NSGlobalDomain AppleLocale | tee -a "$RUNNER_TEMP/pr88-evidence/simulator.txt"
+          grep -F "$LANGUAGE_CODE" "$RUNNER_TEMP/pr88-evidence/simulator.txt"
+          open -a Simulator || true
+      - name: Capture and check the first welcome screen
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/pr88-evidence"
+          app="$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app"
+          udid="$PR88_SIMULATOR"
+          xcrun simctl ui "$udid" appearance light || true
+          xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
+          cat > "$RUNNER_TEMP/read-screen.swift" <<'SWIFT'
+          import Foundation
+          import Vision
+
+          let url = URL(fileURLWithPath: CommandLine.arguments[1])
+          let language = CommandLine.arguments[2]
+          let request = VNRecognizeTextRequest()
+          request.recognitionLevel = .accurate
+          let supported = try request.supportedRecognitionLanguages()
+          request.recognitionLanguages = supported.contains(language) ? [language, "en-US"].reduce(into: []) { languages, item in
+              if !languages.contains(item) { languages.append(item) }
+          } : supported.filter { $0 == "en-US" || $0.hasPrefix(language.split(separator: "-")[0] + "-") }
+          try VNImageRequestHandler(url: url).perform([request])
+          for result in request.results ?? [] {
+              if let top = result.topCandidates(1).first { print(top.string) }
+          }
+          SWIFT
+          xcrun swiftc "$RUNNER_TEMP/read-screen.swift" -o "$RUNNER_TEMP/read-screen"
+          xcrun simctl install "$udid" "$app"
+          bundle=org.sd5913.bothpls
+          xcrun simctl launch "$udid" "$bundle" | tee -a "$evidence/simulator.txt"
+          matched=0
+          for attempt in {1..6}; do
+            xcrun simctl io "$udid" screenshot "$evidence/screen-$attempt.png"
+            "$RUNNER_TEMP/read-screen" "$evidence/screen-$attempt.png" "$VISION_LANGUAGE" | tee "$evidence/screen-$attempt.txt"
+            if grep -Eiq "$WELCOME_PATTERN" "$evidence/screen-$attempt.txt"; then
+              cp "$evidence/screen-$attempt.png" "$evidence/onboarding-$LANGUAGE_CODE.png"
+              cp "$evidence/screen-$attempt.txt" "$evidence/onboarding-$LANGUAGE_CODE.txt"
+              matched=1
+              break
+            fi
+            sleep 2
+          done
+          preview="$evidence/onboarding-$LANGUAGE_CODE.png"
+          if [[ "$matched" != 1 ]]; then
+            preview=$(find "$evidence" -name 'screen-*.png' | sort | tail -1)
+            xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "App"' > "$evidence/app-log.txt" || true
+          fi
+          if [[ -f "$preview" ]]; then
+            sips -s format jpeg -s formatOptions 65 -Z 720 "$preview" --out "$evidence/preview.jpg" >/dev/null
+            echo "PR88-IMAGE $LANGUAGE_CODE START"
+            base64 < "$evidence/preview.jpg" | tr -d '\n' | fold -w 800 | sed "s/^/PR88-IMAGE $LANGUAGE_CODE DATA /"
+            echo
+            echo "PR88-IMAGE $LANGUAGE_CODE END"
+          fi
+          test "$matched" = 1
+      - name: Upload screenshots and verification logs
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: pr88-iphone-${{ matrix.lang }}
+          path: ${{ runner.temp }}/pr88-evidence/
