@@ -28,6 +28,7 @@ for (const accountId of [null, owner]) {
     const state = await setup(page, { accountId });
     await page.addInitScript(() => {
       window.CapacitorCustomPlatform = { name: 'ios' };
+      window.bothPlsBundleLocalization = 'zh-Hans';
       window.Capacitor = {
         PluginHeaders: [{ name: 'AppUtilities', methods: [{ name: 'getVersion', rtype: 'promise' }] }],
         nativePromise: async () => ({ version: '1.0', build: '2.20.1' }),
