@@ -15,7 +15,6 @@ jobs:
       VITE_SUPABASE_URL: https://example.supabase.co
       VITE_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
       VITE_PUBLIC_APP_ORIGIN: https://bothpls.example
-      PR88_PREVIEW_OUTPUT: ${{ runner.temp }}/pr88-onboarding
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -28,10 +27,11 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk
-          mkdir -p "$PR88_PREVIEW_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/pr88-onboarding"
       - name: Capture the three browser previews with a simulated iOS bridge
         working-directory: tools/browser
         run: |
+          export PR88_PREVIEW_OUTPUT="$RUNNER_TEMP/pr88-onboarding"
           npm ci
           npx playwright install --with-deps chromium
           npm test -- ios-language.spec.mjs pr88-onboarding-proof.spec.mjs
