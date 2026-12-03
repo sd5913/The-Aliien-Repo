@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-cold-launch-pr-84-macos-26
+  group: iphone-cold-launch-pr-84-preconfigured-iphone
   cancel-in-progress: true
 
 jobs:
@@ -18,6 +18,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
       VITE_SUPABASE_URL: https://example.supabase.co
       VITE_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
       VITE_PUBLIC_APP_ORIGIN: https://bothpls.example
@@ -26,26 +27,7 @@ jobs:
         with:
           ref: 7bf3481fe425a3c78c9ef21f912932a8d435c9fb
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - name: Check native nonce generation
-        run: |
-          xcodebuild -version
-          xcrun swiftc ios/App/App/AppleNonce.swift tools/ios/AppleNonceCheck.swift -o "$RUNNER_TEMP/apple-nonce-check"
-          "$RUNNER_TEMP/apple-nonce-check"
-      - run: npm run ios:sync
-      - name: Build for the iOS Simulator
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/bothpls-ios" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
-          test -x "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/App"
-          test -f "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/public/index.html"
-
-      - name: Boot a fresh iPhone simulator
+      - name: Boot the runner's iPhone simulator
         timeout-minutes: 4
         shell: bash
         run: |
@@ -66,16 +48,60 @@ jobs:
               int(item[0].split(".iOS-26-", 1)[1].split("-")[0]),
               item[1]["name"] == "iPhone 17", item[1]["name"] == "iPhone 17 Pro",
           ))
-          print(runtime, device["deviceTypeIdentifier"], device["name"])
+          print(runtime, device["udid"], device["state"], device["name"])
           ')
-          read -r runtime model name <<< "$device"
+          read -r runtime udid state name <<< "$device"
           echo "Simulator: $name ($runtime)"
           git rev-parse HEAD
-          udid=$(xcrun simctl create 'BothPls PR 84 cold launch' "$model" "$runtime")
           echo "VERIFY_IPHONE_UDID=$udid" >> "$GITHUB_ENV"
           printf '%s\n%s\n' "$name" "$runtime" > "$evidence/simulator.txt"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid"
+          python3 -u - "$udid" "$state" "$evidence" <<'PYTHON'
+          import subprocess
+          import sys
+          import time
+          from pathlib import Path
+
+          udid, state, evidence = sys.argv[1:]
+          sim = ["xcrun", "simctl"]
+          if state != "Booted":
+              subprocess.run(sim + ["boot", udid], check=True, timeout=45)
+          deadline = time.monotonic() + 120
+          test_picture = Path(evidence) / "ready-simulator.png"
+          while time.monotonic() < deadline:
+              print("Checking SpringBoard and the simulated display", flush=True)
+              try:
+                  services = subprocess.run(sim + ["spawn", udid, "launchctl", "list"],
+                                            timeout=15, capture_output=True, text=True)
+                  if services.returncode == 0 and "springboard" in services.stdout.lower():
+                      subprocess.run(sim + ["io", udid, "screenshot", str(test_picture)],
+                                     timeout=15, check=True)
+                      test_picture.unlink()
+                      break
+              except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+                  print(error, flush=True)
+              time.sleep(3)
+          else:
+              sys.exit("SpringBoard or the simulator display did not become ready")
+          PYTHON
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check native nonce generation
+        run: |
+          xcodebuild -version
+          xcrun swiftc ios/App/App/AppleNonce.swift tools/ios/AppleNonceCheck.swift -o "$RUNNER_TEMP/apple-nonce-check"
+          "$RUNNER_TEMP/apple-nonce-check"
+      - run: npm run ios:sync
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/bothpls-ios" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+          test -x "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/App"
+          test -f "$RUNNER_TEMP/bothpls-ios/Build/Products/Debug-iphonesimulator/App.app/public/index.html"
+
       - name: Record an iPhone cold launch
         timeout-minutes: 3
         shell: bash
@@ -231,10 +257,3 @@ jobs:
           name: iphone-cold-launch-pr-84
           path: ${{ runner.temp }}/bothpls-cold-launch/
           if-no-files-found: error
-      - name: Remove the verification simulator
-        if: always() && env.VERIFY_IPHONE_UDID != ''
-        timeout-minutes: 1
-        shell: bash
-        run: |
-          xcrun simctl shutdown "$VERIFY_IPHONE_UDID" || true
-          xcrun simctl delete "$VERIFY_IPHONE_UDID" || true
