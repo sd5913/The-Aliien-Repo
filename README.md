@@ -35,6 +35,7 @@ Built by **The Aliien**, a two-person team, for **SD5913 Creative Programming**.
 - [Vercel test deployment](https://the-aliien-repo-oqpi.vercel.app/)
 - [GitHub repository](https://github.com/sd5913/The-Aliien-Repo)
 - [Figma prototype](https://www.figma.com/design/dWtx6LBsB3EmKM5ElXQaR4/SD5913Teamwork)
+- [Public Notion project overview](https://app.notion.com/p/SD5913-The-Aliien-Repo-BothPls-420804a7ab24800eb436ea7c0e4db959?source=copy_link) — team workflows, project tables, and user feedback.
 - [PRD collection](docs/PRD.md)
 - [Current PRD v1.6](docs/BothPls%20PRD%20v1.6.md)
 
@@ -114,6 +115,8 @@ Change the language using the **globe icon on the home page**, or through **Prof
 
 Language changes apply to interface text. Poll titles, descriptions, options, comments, and nicknames remain in the language entered by the user.
 
+See the [interface localization guide](docs/LOCALIZATION_REVIEW.md) and the [poll translation guide](docs/machine-translation.md).
+
 ## 7. Technology
 
 | Area | Technology |
@@ -155,6 +158,7 @@ For database setup, migrations, storage, authentication providers, email templat
 - [Backend permissions and setup](docs/BACKEND_PERMISSIONS.md)
 - [Cloudflare Pages + Supabase](docs/DEPLOYMENT_CLOUDFLARE_PAGES.md)
 - [Vercel + Supabase](docs/DEPLOYMENT_VERCEL_SUPABASE.md)
+- [iOS release via TestFlight](docs/IOS_TESTFLIGHT.md)
 
 ### Development and build
 
@@ -197,6 +201,8 @@ Shared tasks include prototypes, additional pages and multimedia, results-page i
 ## 11. Testing and Feedback
 
 The project combines automated checks with real-user feedback.
+
+See the [feedback handling and verification guide](docs/Feedback.md).
 
 Existing test suites cover:
 
