@@ -137,7 +137,7 @@
 
 ## 3. 本次产物
 
-目录：`2026-11-22/yicat-ko-review/outputs/`
+目录：`docs/archive/2026-11-22/yicat-ko-review/outputs/`
 
 | 文件 | 用途 |
 | --- | --- |
@@ -287,10 +287,10 @@
 
 ```powershell
 # 1) 预览：只统计和显示 diff，不写文件
-python 2026-11-22/yicat-ko-review/outputs/merge-ko.py --input <导出的.xlsx 或 .xliff>
+python docs/archive/2026-11-22/yicat-ko-review/outputs/merge-ko.py --input <导出的.xlsx 或 .xliff>
 
 # 2) 确认无误后写入
-python 2026-11-22/yicat-ko-review/outputs/merge-ko.py --input <导出的.xlsx 或 .xliff> --write
+python docs/archive/2026-11-22/yicat-ko-review/outputs/merge-ko.py --input <导出的.xlsx 或 .xliff> --write
 ```
 
 脚本行为：

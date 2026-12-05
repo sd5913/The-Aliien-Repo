@@ -1,6 +1,6 @@
 # BothPls 产品需求文档（PRD）v1.6
 
-修订日期：2026-11-26。本文是当前需求基准，明确区分源码已实现能力与尚待实现的目标；PRD 版本不等于应用发布版本，当前 package.json 为 1.5.0。
+首次校正于 2026-11-26，源码基线于 2026-12-05 复核。本文集中维护 v1.6 的已有能力、待实现目标和验收条件。历史版本及小程序规划见 [PRD 版本索引](PRD.md)。
 
 来源：[Notion v1.6](https://app.notion.com/p/421804a7ab24813388d8f7e818f82159)，原文最后编辑于 2026-11-23。[原文快照](archive/PRD-v1.6-notion-original.md)保留完整需求、流程和历史口径；有冲突时，以本修订版的状态判定为准。
 
@@ -9,11 +9,10 @@
 ## 1. 项目信息与版本
 
 - 产品：BothPls，帮助用户通过朋友的单选投票作出选择。
-- 形态：Web，移动端优先；桌面已有居中的手机式容器，不等于完整桌面版。
+- 形态：以移动端 Web 为需求基准，桌面使用居中的手机式容器。仓库已有 Capacitor iOS 工程和 TestFlight 上传工作流，签名构建和真机体验按 [iOS 发布手册](IOS_TESTFLIGHT.md) 验收。
 - 当前布局：主要容器 390 × 844，手机按实际视口调整。原文 393 × 873 为设计参考，不作为代码尺寸事实。
-- 主要页面：首页、个人主页、创建 / 编辑、投票、结果、编辑资料、设置、登录；投票与结果有独立路由，另有法律页面。
-- 需求版本：v1.6（本修订版）；应用版本：1.5.0。
-- 历史版本与集合入口：[PRD.md](PRD.md)。
+- 主要页面：首页、个人主页、创建 / 编辑、投票、结果、编辑资料、设置、问题反馈、登录和法律页面。投票与结果有独立路由。
+- 版本分别记录：需求 v1.6、Web 源码版本 [1.5.0](../package.json)、iOS 工程版本 [1.0.1](../ios/App/App.xcodeproj/project.pbxproj)。线上发布和 TestFlight 构建版本分别以部署记录和 App Store Connect 为准。
 
 ## 2. 现有功能基线
 
@@ -23,8 +22,9 @@
 | 邮箱认证 | 登录 / 注册两个 Tab；注册昵称必填 2–20 个码点；发送后输入验证码并点击验证；注册允许建号，登录不自动建号 | [AuthPage.tsx](../src/features/auth/pages/AuthPage.tsx)、[auth.ts](../src/features/auth/services/auth.ts) |
 | 第三方登录 | Google、GitHub、Apple OAuth 入口已实现；不等同于主动绑定已有账号 | [auth.ts](../src/features/auth/services/auth.ts) |
 | 会话 | 邮箱流程按“记住我”选择 localStorage 或 sessionStorage；同一账号可分别在多设备登录，记录以账号 uid 关联 | [client.ts](../src/lib/supabase/client.ts) |
-| 首页 | 默认广场；最近与广场两个 Tab；最近每批加载 10 条，滚动到列表底部附近时追加下一批；参与过的投票结束后仍保留，点击查看结果；广场仅展示公开且进行中的投票；游客无需首屏登录；提示条约 2 秒后出现，手动关闭后 7 天冷却 | [HomePage.tsx](../src/features/home/pages/HomePage.tsx)、[最近投票保留规则](RecentPolls.md) |
-| 提示条条件 | 是否出现由登录状态及有效关闭时间决定；仅存在语言或草稿记录不会触发 7 天免打扰 | [HomePage.tsx](../src/features/home/pages/HomePage.tsx) |
+| 首页广场 | 首页默认打开广场，游客可浏览。广场只展示公开且仍在进行的投票，滚动到列表底部附近时追加下一批 | [HomePage.tsx](../src/features/home/pages/HomePage.tsx)、[polls.ts](../src/features/polls/services/polls.ts) |
+| 最近投票 | 登录后显示本人投过票的他人投票，按最近投票时间倒序，每批 10 条。手动结束、到期结束或转为非公开后仍保留参与记录，删除后移出。点击卡片进入结果页，本人发起的投票在个人中心查看 | [最近投票保留规则](RecentPolls.md)、[分页迁移](../supabase/migrations/20261202124035_recent_participated_polls_only.sql) |
+| 登录提示 | 游客的登录提示约 2 秒后出现，手动关闭后 7 天内不再显示。语言偏好与投票草稿不影响提示条件 | [HomePage.tsx](../src/features/home/pages/HomePage.tsx) |
 | 创建 | 标题、说明、2–5 个选项及可选图片、截止时间、公开开关；公开开关默认关闭；没有独立背景上传控件 | [CreatePollPage.tsx](../src/features/polls/pages/CreatePollPage.tsx) |
 | 管理与分享 | 所有者可编辑进行中投票、分享、结束、删除；发布后进入结果页并触发分享；结束与删除需确认 | [OwnerPollActions.tsx](../src/features/polls/components/OwnerPollActions.tsx)、[CreatePollPage.tsx](../src/features/polls/pages/CreatePollPage.tsx) |
 | 投票 | 固定单选，点选与提交分离，进行中可改票；游客触发操作先保存本地现场再引导登录 | [VotingPage.tsx](../src/features/polls/pages/VotingPage.tsx) |
@@ -32,7 +32,9 @@
 | 刷新 | 详情每 10 秒检查；页面可见、focus、online 时刷新；当前定时器没有按投票结束状态停止 | [usePolls.ts](../src/features/polls/hooks/usePolls.ts) |
 | 草稿 | localStorage 保存，7 天有效；按账号 / 投票等 key 隔离；创建和编辑均可保存草稿；不跨设备同步 | [drafts.ts](../src/features/polls/utils/drafts.ts)、[CreatePollPage.tsx](../src/features/polls/pages/CreatePollPage.tsx) |
 | 个人资料与设置 | 有个人主页、编辑资料、语言、版本与日志、退出、注销；资料区域可点击编辑，右上角为设置入口；游客设置页还显示登录方式状态与清除本地数据 | [SettingsPage.tsx](../src/features/settings/pages/SettingsPage.tsx)、[SettingsPreferencesPage.tsx](../src/features/settings/pages/SettingsPreferencesPage.tsx) |
-| 语言 | 中文、英文、韩文；默认简体中文，手动选择保存在本地；界面响应语言状态更新，不要求整页刷新 | [locale.ts](../src/i18n/locale.ts)、[LocaleProvider.tsx](../src/i18n/LocaleProvider.tsx) |
+| 界面语言 | 支持简体中文、英文和韩文。当前复核基线在缺少有效偏好时使用简体中文，手动选择保存在本地，切换即时生效 | [locale.ts](../src/i18n/locale.ts)、[LocaleProvider.tsx](../src/i18n/LocaleProvider.tsx) |
+| 投票内容翻译 | 首页卡片、投票页和结果页可按界面语言翻译他人投票的标题、说明和选项。账号自己的投票保留原文，评论保留原文。参与者可查看原文，翻译失败仍可投票 | [翻译规则与验收](machine-translation.md)、[usePollTranslation.ts](../src/features/polls/hooks/usePollTranslation.ts) |
+| 问题反馈 | 从设置的「关于」进入，游客和已登录用户均可提交。标题、描述必填，联系方式与截图选填。反馈存入后端，截图存入私有存储桶 | [反馈部署和测试](Feedback.md)、[FeedbackPage.tsx](../src/features/settings/pages/FeedbackPage.tsx) |
 | 版本展示 | 设置页从 changelog.json 首条取版本，失败回退 package.json；两份文件尚非自动生成的唯一来源 | [SettingsPreferencesPage.tsx](../src/features/settings/pages/SettingsPreferencesPage.tsx) |
 | 删除 | 投票与账号的数据库迁移使用直接删除，不是软删除；界面有确认流程 | [投票权限迁移](../supabase/migrations/20261118035831_enforce_poll_permissions.sql)、[注销迁移](../supabase/migrations/20261121000003_delete_account.sql) |
 
@@ -126,7 +128,13 @@ flowchart TD
     F --> G[返回原页面，投票仍需确认提交]
 ```
 
-首页、投票和管理的完整原始流程见[Notion 原文快照 §8](archive/PRD-v1.6-notion-original.md)。其中目标行为按本文件 §2–§4 的状态解释；游客浏览投票页不应被流程图误解为打开页面立即强制登录。
+### 5.3 当前投票与回看流程
+
+1. 游客可从广场或者分享链接打开投票。尝试投票或留言时，界面保留本地输入并引导登录。
+2. 正式账号选择一项并确认提交，可同时提交留言。投票进行中可调整选择，发起者可管理自己的投票。
+3. 已参与的他人投票出现在首页「最近」。点击卡片进入结果页，投票结束后仍可回看最终结果和公开留言。
+
+原始设计流程见 [Notion 原文快照 §8](archive/PRD-v1.6-notion-original.md#8-用户流程)，现行规则和待实现目标按本文 §2–§4 核对。
 
 ## 6. 异常与验收边界
 
@@ -140,6 +148,9 @@ flowchart TD
 | 绑定冲突、解绑最后一种 | 待 ACCOUNT-01 实现后验收 |
 | 发起者自投 / 自评、越权编辑删除 | 前后端均须拒绝；数据库迁移有权限实现，生产应用状态另验 |
 | 结束后编辑、投票 | 服务端拒绝；停止轮询另属 REFRESH-01 |
+| 结束后回看参与记录 | 验证进行中、手动结束、到期和转为非公开的投票均可从「最近」进入结果页，删除后移出。分页需覆盖跨批排序和失败重试 |
+| 投票译文与原文 | 验证切换原文、翻译失败时继续投票，以及原选项 ID 和票数保持一致 |
+| 问题反馈 | 分别验证游客和正式账号提交，以及有无附件、失败重试和团队侧截图读取权限 |
 | 删除后访问链接 | 不可继续访问；当前实际删除，软删除为目标 |
 | 清除本地数据或换设备 | 当前本地草稿不可恢复；云端账号投票记录与之分开 |
 | 注销账号 | 已有确认及昵称核对；当前删除账号，软删除待实现 |
@@ -150,13 +161,13 @@ flowchart TD
 - **v1.6：** 以 §2 为已实现源码基线，完成 §3 的差异项与部署验收后才能称为本版交付；不因整理文档而将应用版本改成 1.6.0。
 - **v1.7：** Apple 绑定、隐藏邮箱隔离、身份合并和账号不统一提醒。
 - **v1.8：** 动效扩展、商品价格与链接、分享增强、多选与投票提醒。
-- **v2.0 / v2.1：** iOS / 微信小程序探索。平台审核与内容治理要求在实际发布时另行核验。
 
-部署验收包括：OAuth provider 与回跳地址；验证码邮件模板与有效期；服务端限流；Manual Linking；数据库迁移及 RLS；跨账号、跨设备和真实邮箱场景。本次文档核对未执行线上验收。
+部署验收覆盖 OAuth 回跳、验证码邮件与有效期、服务端限流、Manual Linking、数据库迁移及 RLS，以及跨账号、跨设备和真实邮箱场景。Cloudflare 发布流程会检查反馈表和分页 RPC。iOS 签名、上传和真机验证见 [TestFlight 手册](IOS_TESTFLIGHT.md)。本次文档复核依据源码、配置与迁移，线上行为和签名构建状态仍以实测为准。
 
 ## 8. 修订与历史追溯
 
+- 2026-12-05 补充最近投票、问题反馈、投票翻译及 Web / iOS 版本口径，保留原有待实现需求与验收编号。
 - 本版纠正“草稿跨设备已完成”“只剩三项”“Google 状态行不存在”“版本单点维护已完成”等误标。
 - 将公开默认值、软删除、结束停轮询、默认系统语言、个人主页交互等分离为现状与目标。
 - 保留原始 Notion 快照，不覆盖远端原文；本文件为本地校正版。
-- [v1.4 历史归档](BothPls%20PRD%20v1.4.md)、[v1.5 登录修订版](BothPls%20PRD%20v1.5.md)、[PRD 集合](PRD.md)。
+- [v1.4 历史归档](archive/BothPls%20PRD%20v1.4.md)、[v1.5 登录修订版](archive/BothPls%20PRD%20v1.5.md)、[PRD 集合](PRD.md)。

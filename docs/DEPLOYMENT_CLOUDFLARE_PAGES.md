@@ -1,13 +1,11 @@
 # Deploy BothPls to Cloudflare Pages + Supabase
 
-The app is a static React + Vite SPA. GitHub Actions builds `dist/` and uploads
-it to Cloudflare Pages using Wrangler. Supabase remains the backend; no database
-migration, Workers server, or application rewrite is needed.
-
-This is an alternative to [Vercel deployment](DEPLOYMENT_VERCEL_SUPABASE.md).
-The existing Vercel configuration remains unchanged. This guide uses **Pages
-Direct Upload**, not Cloudflare's Git integration, because GitHub Actions owns
-the build and deployment.
+The [project README](../README.md#1-links-and-screenshots) lists Cloudflare Pages
+as the live demo and [Vercel](DEPLOYMENT_VERCEL_SUPABASE.md) as the test deployment.
+GitHub Actions builds the static React + Vite app and uploads `dist/` to Pages
+with Wrangler using **Pages Direct Upload**. The app uses Supabase for data and
+authentication. Before publishing a build that depends on new backend features,
+apply the pending [backend migrations](BACKEND_PERMISSIONS.md#部署顺序).
 
 ## 1. Create a Cloudflare Pages project once
 
@@ -66,31 +64,31 @@ name below, no surrounding quotes, and no trailing spaces:
 | `VITE_SUPABASE_URL` | The existing Supabase project URL, e.g. `https://<project-ref>.supabase.co`; not its dashboard URL. |
 | `VITE_SUPABASE_ANON_KEY` | That project's **publishable** key (`sb_publishable_...`) or legacy **anon** key. |
 
-All five belong under **repository secrets**, not repository variables or an
-environment's secrets: this workflow does not select a GitHub environment.
+Add all five as **repository secrets**. The workflow reads them directly from
+GitHub Actions repository secrets.
 
-**Important:** `VITE_*` values are embedded in the public JavaScript during the
-build. Storing them as GitHub secrets avoids committing their values, but does
-not hide them from visitors. Never put a Supabase `service_role` key or an
-`sb_secret_...` key here. Database access must be protected by Supabase RLS.
-The prototype currently allows anonymous database writes; review its policies
-before treating the app as production-ready.
+Vite embeds `VITE_*` values into public JavaScript. Supply the project's
+publishable or legacy `anon` key. Keep elevated keys such as `service_role`
+and `sb_secret_...` on trusted servers. The backend enforces poll and comment
+permissions through RLS and account-checked RPCs. Visitors can submit feedback
+through its dedicated insert permissions. [Backend permissions](BACKEND_PERMISSIONS.md)
 
-Because the build runs in **GitHub Actions**, setting these values only in the
-Cloudflare dashboard will not configure the frontend. Keep the existing
-Supabase tables and data; do not rerun or change the schema just to move hosts.
+Set the build inputs in GitHub Actions. In Supabase Auth, allow the live site's
+`/auth` redirect and verify that sign-in restores the original page. Keep the
+same Supabase project and data when changing frontend hosts. [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## 4. Merge and deploy
 
 The workflow is [`.github/workflows/cloudflare-pages.yml`](../.github/workflows/cloudflare-pages.yml).
 
 - Pull requests targeting `main` run `npm ci` and `npm run build` with dummy
-  Supabase values. They do not receive real credentials, access the database,
-  or deploy. This also works for fork PRs. It checks compilation, not live
-  backend functionality.
+  Supabase values and check SPA output and the backend probe tests. This also
+  works for fork PRs. These checks use no real project credentials.
 - Pushes to `main` (including merging a PR) validate all five secrets, install
-  the locked dependencies, build with the real public Supabase values, and
-  deploy `dist/` to the Pages production branch `main`.
+  the locked dependencies, and build with the real public Supabase values.
+  The job then checks that `user_feedback` and `recent_polls(p_page)` exist and
+  deny anonymous reads or execution before uploading `dist/` to Pages.
+  [Backend prerequisite check](../tools/check-backend-prerequisites.mjs)
 - After the workflow is on `main`, **Actions > Cloudflare Pages > Run workflow**
   can rebuild and redeploy. Select `main`; manual runs on other branches do not
   deploy. Changing a secret alone does not trigger a deployment.
@@ -106,27 +104,29 @@ project**. Wrangler also reports deployment URLs in the Actions log. No custom
 domain or DNS change is required. Vercel can remain online while you test;
 adding this workflow does not disable its existing deployments.
 
-## 5. Verify before switching shared links
+## 5. Verify the live deployment
 
 1. Open the Pages production URL on a phone and confirm the home page renders.
 2. Directly open and refresh `/create`, `/settings`, `/poll/<existing-id>`, and
    `/poll/<existing-id>/results`. They should load without a hosting 404.
-3. Create a test poll, open its link on a second device, vote, and refresh the
-   creator's results. Confirm the shared data is still coming from Supabase.
-4. Test closing and deleting your own test poll. Do not test on someone else's
-   data. Check browser Network errors and Supabase policies if writes fail.
+3. With one account, create and share a disposable poll. Open the link as a
+   visitor, sign in with a different account, vote with an optional comment,
+   and refresh the creator's results.
+4. Close the disposable poll and check that the participant can revisit its
+   results from Recent. Delete it as the creator and confirm it leaves the list.
+5. Check the feedback route and a controlled submission when the release changes
+   feedback or its backend. [Feedback verification](Feedback.md#验证)
 
 Cloudflare Pages automatically serves the SPA for unmatched routes when the
 output has no top-level `404.html`. The workflow checks this condition and the
 presence of `dist/index.html`. `vercel.json` is ignored by Cloudflare and can
 stay in the repository to preserve Vercel support. No extra rewrite is needed.
 
-Browser LocalStorage is scoped to the site's origin. Moving from a Vercel URL
-to a Pages URL does **not** carry across local comments, preferences, or anonymous
-voter identities. Existing shared Vercel links also do not automatically change
-to Pages links. Test first, then update the README's live demo link and any
-shared links deliberately. A `vercel.app` domain cannot be moved to Cloudflare;
-use the Pages URL or a custom domain you control.
+Browser local storage is scoped to each origin. A hostname change gives users
+a separate session, language preference and draft store. Account-linked votes
+and submitted comments remain in the shared Supabase project. Existing links
+keep their original host. Update public shares and the README after validating
+the intended hostname.
 
 ## Troubleshooting
 
@@ -137,6 +137,7 @@ use the Pages URL or a custom domain you control.
 | Pages project not found | Create it in the same account and match `CLOUDFLARE_PAGES_PROJECT_NAME` exactly. |
 | Deployment is a preview, not production | Project production branch must be `main`; workflow uploads with `--branch main`. |
 | Blank page or Supabase errors | Check the two `VITE_*` repository secrets and rebuild; do not use PR placeholder values for production. |
+| `Backend prerequisite failed` | Verify the target Supabase project and its migration history for feedback and recent pagination, then rerun the workflow. |
 | Supabase data does not load | Verify project availability, project URL/public key, browser Network requests, and RLS; changing hosts does not repair backend policies. |
 | A direct poll link returns a hosting 404 | Confirm `dist/index.html` exists, no top-level `404.html` is added, and you opened the correct deployment URL. |
 
