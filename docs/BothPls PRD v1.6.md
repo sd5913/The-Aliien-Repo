@@ -159,4 +159,4 @@ flowchart TD
 - 本版纠正“草稿跨设备已完成”“只剩三项”“Google 状态行不存在”“版本单点维护已完成”等误标。
 - 将公开默认值、软删除、结束停轮询、默认系统语言、个人主页交互等分离为现状与目标。
 - 保留原始 Notion 快照，不覆盖远端原文；本文件为本地校正版。
-- [v1.4 历史归档](BothPls%20PRD%20v1.4.md)、[v1.5 登录修订版](BothPls%20PRD%20v1.5.md)、[PRD 集合](PRD.md)。
+- [v1.4 历史归档](archive/BothPls%20PRD%20v1.4.md)、[v1.5 登录修订版](archive/BothPls%20PRD%20v1.5.md)、[PRD 集合](PRD.md)。
