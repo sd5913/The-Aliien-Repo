@@ -11,12 +11,14 @@
 
 ## Kept
 
-**We kept the vote submission button at the bottom of the screen.** Some mobile testers had trouble finding Submit. The revised layout lets users scroll through options and comments while keeping the button within reach. Device-specific retests are tracked in the [user testing results](../README.md#user-testing-results).
+**I kept the code changes made with Doubao.** I used the PRD Generator skill in Doubao Work Mode to revise and correct the original PRD. I added explicit limits on feature scope, clarified how the app should behave, and specified how to verify each change. The revised PRD gave us a stable reference for development and helped get the project back on track.
 
 The [corrected PRD v1.6](BothPls%20PRD%20v1.6.md) guides requirements analysis, design, development, testing, and acceptance. Before starting a task, check what the code already supports, what remains to be implemented, and how the change will be accepted. Follow explicit requirement updates or a newly designated PRD version. [PRD version index](PRD.md)
 
 ## Rejected
 
-**We rejected the claim that users could resume poll creation drafts across devices.** The earlier PRD marked this feature complete because draft keys included the account ID. The code saves drafts to the current browser's `localStorage`, where the account ID separates drafts for different accounts. The corrected PRD tracks cross-device draft recovery as pending under `DRAFT-01`. [Original Notion snapshot](archive/PRD-v1.6-notion-original.md), [draft implementation](../src/features/polls/utils/drafts.ts), [pending v1.6 requirements](BothPls%20PRD%20v1.6.md#3-%E5%BE%85%E5%AE%9E%E7%8E%B0%E9%9C%80%E6%B1%82%E4%B8%8E%E9%AA%8C%E6%94%B6)
+**I stopped giving Codex open-ended bug-fix instructions.** Early on, Codex revised our original PRD alongside its code changes. I had left the scope implicit in my prompts, so repeated attempts to fix bugs sometimes expanded into unrequested features and changes to product rules. As the requirements shifted during implementation, the project's logic became inconsistent and bugs accumulated.
+
+In every AI task I assign now, I specify which files or behavior the task can change and which files, behavior, or requirements are outside its scope.
 
 Keep historical documents and the original Notion snapshot for reference. When they differ, use the implementation status and goals in the corrected PRD. Verify implementation against code and tests, and verify releases against deployment and acceptance records for the relevant environment.
