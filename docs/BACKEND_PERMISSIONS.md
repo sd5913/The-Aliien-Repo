@@ -1,71 +1,44 @@
-# 后端权限与部署
+# BothPls 后端权限与部署
 
-## 已应用的权限边界
+本文记录仓库中的权限实现和待部署检查。现有 Supabase 项目的实际状态以已应用迁移与验收结果为准。前端构建只使用 publishable key 或旧版 anon key。
 
-迁移：`supabase/migrations/20261118035831_enforce_poll_permissions.sql`。
+## 当前权限
 
-- `polls.owner_id` 是创建者账号 UUID，关联 `auth.users`；不再信任客户端作者字段。
-- 创建、编辑、结束、删除通过 `save_poll`、`close_poll`、`delete_poll` RPC；服务端检查 `auth.uid()` 与实际账号类型、所有权。
-- 三张公开表保留按 RLS 过滤的读取，但禁止 `anon` 和 `authenticated` 直接增删改。
-- 公开投票、选项、票数可以读取；非公开投票只有创建者可以读取。
-- `save_poll` 在一个事务内保存投票及 2–5 个选项；不会先删空全部选项。不能移走其他投票的选项，也不能移除已有票的选项。
-- 已结束或过期投票不能编辑、重新开放或提交新票、改票。删除仍允许创建者执行。
-- 投票、关闭、编辑、删除锁定同一投票行；取得锁后使用数据库当前时间检查截止时间。
+| 操作 | 服务端边界 |
+| --- | --- |
+| 浏览投票 | 广场读取公开且进行中的投票。持有分享链接的游客可以通过 `get_poll_by_link` 查看投票。是否进入广场由公开开关控制。 |
+| 创建与管理 | 创建、编辑、结束、删除由 `save_poll`、`close_poll`、`delete_poll` 校验正式账号与所有权。直接写 `polls`、`poll_options`、`votes` 的客户端权限保持关闭。 |
+| 投票与留言 | `submit_ballot` 校验会话所属的正式账号、选项归属、单选、截止时间和发起者身份。发起者不能给自己的投票投票或留言。一账号一票，改票与可选留言在同一事务中保存。 |
+| 留言可见性与管理 | 投票进行中，发起者可查看留言，参与者可通过 `own_comments` 回填自己的留言。结束后公开留言。留言作者可在进行中修改，结束或到期后仍可删除。发起者可删除自己投票下的留言，删除留言保留票数。 |
+| 最近投票 | `recent_polls(p_page)` 从服务端会话取账号并在分页前排除本人发起的投票。它保留已结束和转为非公开的参与记录。 [最近投票规则](RecentPolls.md) |
+| 反馈与附件 | 游客和账号只能通过授权字段提交 `user_feedback`。反馈截图存入私有 `feedback-screenshots` 桶，浏览器只获上传权限。团队通过有权限的后台查看。 [问题反馈](Feedback.md) |
+| 投票图片 | `poll-images` 为公开图片桶。正式账号可上传至自己的 UUID 目录，限制 5 MB 及 JPG、PNG、WebP。客户端移除图片时清空表单引用，已上传的对象可能仍被其他投票引用。 |
 
-## 软登录
+投票管理以 `auth.uid()` 和数据库所有权为准。RLS 控制直接读取的行，RPC 负责账号、所有权和业务规则检查。涉及状态的投票写操作使用投票行锁，取得锁后按数据库时间检查截止时间。
 
-参与者不需要邮箱账号。浏览器生成 256-bit 随机凭证，通过 `register_participant` 取得服务端生成的身份 UUID。
+## 部署顺序
 
-凭证只保存到当前浏览器；服务器在 `private.soft_participants` 中保存 SHA-256 摘要。投票的公开 UUID 不是凭证，知道其他人的 UUID 不能修改其投票。
+1. 核对目标项目和 [迁移历史](../supabase/migrations)。现有数据库按版本应用缺失的仓库迁移。空库按同一迁移链初始化，当前完整结构可参照 [schema.sql](../supabase/schema.sql)。
+2. 确认 Auth 邮件模板、provider 与站点回调已配置。托管项目的 Auth 设置按环境核对。 [Supabase 迁移部署](https://supabase.com/docs/guides/deployment/database-migrations) · [Supabase 回调地址](https://supabase.com/docs/guides/auth/redirect-urls)
+3. 用目标项目的公开客户端配置检查反馈表和分页 RPC，再发布前端。Cloudflare 工作流会执行 [后端前置检查](../tools/check-backend-prerequisites.mjs)。它确认资源存在并拒绝匿名读取或执行，业务规则仍需用登录账号验收。 [Cloudflare 发布](DEPLOYMENT_CLOUDFLARE_PAGES.md) · [Vercel 测试部署](DEPLOYMENT_VERCEL_SUPABASE.md)
 
-`submit_vote` 验证 UUID 与凭证，并验证单选、选项属于本投票、投票公开且仍开放。唯一约束保证同一身份只保留一份最新选择。
+## 关键迁移
 
-`getVoter()` 只返回公开 ID 和昵称，不把凭证拷贝进评论、投票数据或分享内容。
-
-所有高权限实现都在非公开的 `private` schema；`public` RPC 是 SECURITY INVOKER。函数设定空 search_path，并撤销 PUBLIC 默认执行权限。凭证表不授予客户端任何读写权限；RLS 没有策略是有意的默认拒绝，不要为消除 advisor INFO 而开放它。
+| 迁移 | 内容 |
+| --- | --- |
+| [投票权限](../supabase/migrations/20261118035831_enforce_poll_permissions.sql) | 所有权、RLS、管理 RPC 与直接写权限。 |
+| [留言入库](../supabase/migrations/20261118040645_persist_poll_comments.sql) · [留言管理](../supabase/migrations/20261118045439_authorize_comment_management.sql) · [结束后锁定修改](../supabase/migrations/20261201072301_lock_comment_edits_after_poll_closes.sql) | 留言持久化、可见性、作者和发起者的管理权限。 |
+| [投票图片](../supabase/migrations/20261118093709_secure_poll_images.sql) | 图片桶的账户目录和文件限制。 |
+| [仅正式账号参与](../supabase/migrations/20261122105148_account_only_participation.sql) · [禁止自投](../supabase/migrations/20261122213000_prevent_poll_owner_voting.sql) · [选票校验](../supabase/migrations/20261124120000_validate_account_ballot_submission.sql) | 关闭旧软登录参与路径，校验选票与可选留言。 |
+| [问题反馈](../supabase/migrations/20261126130816_user_feedback.sql) | 反馈表和私有截图桶。 |
+| [最近投票分页](../supabase/migrations/20261126134717_recent_polls_pagination.sql) · [仅本人参与记录](../supabase/migrations/20261202124035_recent_participated_polls_only.sql) | 当前账号隔离、分页和本人发起投票过滤。 |
 
 ## 历史数据
 
-只把作者字段精确匹配已有非匿名账号 UUID 的投票回填到 `owner_id`，不自动认领旧浏览器创建的投票。
-
-没有服务端凭证的历史软登录身份需要重新填写一次昵称与头像，生成新的安全身份。历史票数保留，但不能仅凭公开 UUID 认领旧票。清除浏览器存储也会失去该软登录身份。
-
-## 部署
-
-1. 现有数据库执行对应迁移；新建数据库执行完整 `supabase/schema.sql`。
-2. 同步发布本次前端；旧版直接写表的前端不能继续写入，不能通过恢复匿名增删改解决。
-3. 保留邮箱登录使用的 Supabase Redirect URLs 配置，允许 `/auth` 回调携带 `returnTo` 查询参数。
-4. 新增函数的 PostgREST 缓存刷新由迁移里的 NOTIFY 完成。
-
-本次迁移已应用到 BothPls 项目。前端变更逐步提交并推送到 `Feat/#8`，没有手动部署前端；创建者账号身份接入是服务端权限的前置依赖。
+早期软登录使用浏览器凭证。正式账号参与迁移撤销了旧凭证的授权能力，保留历史选票和留言，但新账号无法用旧匿名标识认领这些数据。早期投票仅在原作者字段精确匹配正式账号 UUID 时回填所有权。本地旧留言没有自动上传，未提交草稿仍保存在各自浏览器。
 
 ## 验证
 
-- `supabase/tests/permissions.sql` 在一个连接中运行，创建临时测试账号和投票，最后 ROLLBACK。
-- 覆盖匿名管理拒绝、跨账号越权、强制服务端所有权、软登录改票、伪造凭证、无效/多选、服务端截止时间、关闭后拒绝、原子保存失败回滚、删除级联。
-- 运行 `node src/features/auth/utils/account.test.mjs`、`node src/features/auth/utils/participant.test.mjs`、`node src/features/polls/utils/navigation.test.mjs` 和 `npm run build`。
-- 迁移后的 advisors 无新增安全警告；凭证表默认拒绝产生一条 INFO。项目原有的泄露密码保护警告未在本次调整。
-
-评论现已通过 `20261118040645_persist_poll_comments.sql` 保存到后端。`submit_ballot` 原子保存选票与可选评论，公开评论由 RLS 在结束/到期后开放；发起者可在进行中查看以便管理。`own_comments` 只向持有对应凭证的本人返回表单回填数据，不开放其他人的评论。旧本地评论不会自动上传。
-
-验证：`supabase/tests/comments.sql` 覆盖隐藏、本人回填、越权拒绝、跨浏览器公开读取、单条更新/清空评论不影响票数，以及关闭后拒绝提交；测试最后回滚。
-
-## 评论管理权限
-
-迁移 `20261118045439_authorize_comment_management.sql` 增加 `update_comment` 和 `delete_comment`。账号参与模式下，留言作者可管理自己的留言，发起者可删除该投票下的留言。
-
-投票手动结束或到达截止时间后，服务端会拒绝修改留言正文。留言作者和发起人仍可按各自权限删除，删除需要二次确认并保留票数。编辑失败时，浏览器保留草稿。
-
-`supabase/tests/comments.sql` 覆盖空凭证、冒名编辑、其他账号删除、发起者删除、进行中本人编辑、投票手动结束或到期后拒绝编辑，以及结束后本人删除。测试也验证评论操作前后选票不变，并在最后回滚。
-
-## 商品图片
-
-`20261118093709_secure_poll_images.sql` 配置公开图片桶 `poll-images`。只允许非匿名账号上传到自己的 UUID 目录；服务器限制 5 MB 和 JPG/PNG/WebP MIME。客户端先压缩到最长 1600px，使用不可覆盖的随机 URL。相册和手机相机均可选择，失败可重试。移除只清空表单图片引用，不删除可能被已发布或复制投票复用的文件。
-
-## 中低优先级交付与验证
-
-管理入口支持结束确认、删除确认、复制投票和发布后分享。创建草稿按账号隔离，投票草稿按参与身份与投票隔离，成功提交后清理；后台刷新保留本地输入，结果展示领先及平票状态。个人资料按账号、软登录、未登录分别展示，退出清除软登录身份；异常结果页面提供返回入口。
-
-桌面页面居中显示为 390×844，短屏自动降低高度；手机按实际视口铺满，内容内部滚动，导航与提交按钮保留在页面框架内。登录页、弹窗和安全区域采用同样约束。
-
-浏览器回归使用模拟接口，覆盖管理、图片、草稿恢复、身份和六种视口，共 19 项。桌面与手机尺寸截图已检查；真实手机相机、系统键盘和生产部署仍需设备验收。数据库权限使用前述回滚 SQL 单独验证，不由浏览器测试写入生产数据。
+- 将 `PGLITE_MODULE` 指向本地 `@electric-sql/pglite` 的 `dist/index.js`，再从仓库根目录运行 `node tools/verify-account-sql.mjs` 和 `node tools/verify-feedback-sql.mjs`。脚本使用嵌入式 PostgreSQL 检查权限、分页和反馈迁移。 [账号与分页测试](../tools/verify-account-sql.mjs) · [反馈测试](../tools/verify-feedback-sql.mjs)
+- 运行 `node tools/check-backend-prerequisites.test.mjs`，用模拟响应验证发布前置检查。
+- 在目标环境用两个测试账号核对创建、参与、改票、留言可见性、结束、回看与删除，另外验证游客反馈和私有附件访问。
