@@ -1,3 +1,5 @@
+[简体中文](docs/README.zh-CN.md)
+
 # BothPls
 
 **Turn “I can't decide” into a decision shared with friends.**
