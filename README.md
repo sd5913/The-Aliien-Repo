@@ -52,7 +52,7 @@ The application version identifies the current code release; the PRD version ide
     <td align="center" valign="top"><img src="images/main.png" alt="Main Page" width="180" style="width: 180px; height: auto;"></td>
     <td align="center" valign="top"><img src="images/add.png" alt="Create Poll" width="180" style="width: 180px; height: auto;"></td>
     <td align="center" valign="top"><img src="images/my.png" alt="My Page" width="180" style="width: 180px; height: auto;"></td>
-    <td align="center" valign="top"><img src="images/setting.png" alt="Settings" width="180" style="width: 180px; height: auto;"></td>
+    <td align="center" valign="top"><img src="images/setting.png" alt="Settings page while signed out" width="180" style="width: 180px; height: auto;"></td>
   </tr>
 </table>
 
@@ -91,7 +91,7 @@ The following describes the current code. Deployment settings and ongoing testin
 | Poll management | Owners can edit open polls, share, end, or delete them; ending and deletion require confirmation |
 | Profile | Account details and the user's created polls, filtered by All, Open, and Closed |
 | Profile editing | Avatar, nickname, and biography |
-| Settings | Language, version and changelog, sign-out, and account deletion; guests can clear local data |
+| Settings | Shows Google, GitHub, and Apple sign-in status and offers language selection, a user guide, the current version, and a changelog. Guests can clear local data. Signed-in users can sign out or delete their account. |
 | Local drafts | Browser recovery for creation, editing, and participation drafts, separated by account or poll |
 
 While a poll is open, other participants' comments are not publicly shown. Creators can view comments for moderation, and participants can retrieve their own comment for editing. Public comments appear after the poll ends.
@@ -263,6 +263,8 @@ The source and licence inventory for images, icons, fonts, and sounds is being c
 ## 14. Repository and Submission
 
 Code, the README, requirements, deployment notes, and tests are maintained in the shared GitHub repository.
+
+The [project process document](PROCESS.md) records the team's tools and decisions about AI-assisted work.
 
 `.env.example` documents the required frontend configuration. Actual credentials are configured locally or through deployment settings. Repository access, sensitive information, asset credits, and documentation consistency remain part of the final submission review.
 
