@@ -38,6 +38,7 @@ export default {
   "auth.iosBrowserLink": "Use email, Google or GitHub in your browser",
   "auth.iosBrowserNote": "Browser sign-in does not sign you into the app. Guests can browse; voting requires an account.",
   "app.language": "Language",
+  "app.followIPhoneLanguage": "Follow iPhone language",
   "app.title": "BothPls — Decide with friends",
   "app.description": "Can't decide? Create a BothPls poll and get your friends' opinions.",
   "app.pageMissing": "Page not found",

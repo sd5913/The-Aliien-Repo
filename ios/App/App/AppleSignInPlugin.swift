@@ -1,9 +1,19 @@
 import AuthenticationServices
 import Capacitor
 import UIKit
+import WebKit
 
 final class BothPlsViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        // Use the same negotiated localization as the native launch storyboard.
+        let localization = Bundle.main.preferredLocalizations.first ?? "en"
+        if let data = try? JSONEncoder().encode(localization),
+           let literal = String(data: data, encoding: .utf8) {
+            let script = WKUserScript(source: "window.bothPlsBundleLocalization = \(literal);",
+                                      injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            webView?.configuration.userContentController.addUserScript(script)
+        }
+
         bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(PollSharingPlugin())
         bridge?.registerPluginInstance(AppUtilitiesPlugin())
