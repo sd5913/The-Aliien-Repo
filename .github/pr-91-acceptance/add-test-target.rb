@@ -8,6 +8,8 @@ test.add_dependency(app)
 test.build_configurations.each do |configuration|
   configuration.build_settings.merge!({
     "PRODUCT_BUNDLE_IDENTIFIER" => "org.sd5913.bothpls.verification",
+    "PRODUCT_NAME" => "OnboardingVerification",
+    "PRODUCT_MODULE_NAME" => "OnboardingVerification",
     "GENERATE_INFOPLIST_FILE" => "YES",
     "SWIFT_VERSION" => "5.0",
     "TEST_TARGET_NAME" => "App",

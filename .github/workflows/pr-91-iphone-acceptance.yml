@@ -37,15 +37,14 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run ios:sync
-      - name: Build the unchanged PR app and the temporary UI test target
+      - name: Build the unchanged PR app
         run: |
           git diff --exit-code 3290a429a3f7b83897527dbac54bf39e7a0a2589 -- ios/App/App src
-          ruby .github/pr-91-acceptance/add-test-target.rb
-          xcodebuild -project ios/App/App.xcodeproj -scheme OnboardingVerification \
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO build-for-testing
+            -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build
           echo "APP_BUNDLE=$RUNNER_TEMP/verification-build/Build/Products/Debug-iphonesimulator/App.app" >> "$GITHUB_ENV"
       - name: Prepare screenshot analysis and wait for SpringBoard
         run: |
@@ -61,6 +60,12 @@ jobs:
         run: |
           xcrun simctl install "$SIMULATOR_UDID" "$APP_BUNDLE"
           "$RUNNER_TEMP/screenshots-env/bin/python" .github/pr-91-acceptance/measure.py
+      - name: Build the temporary UI test target
+        run: |
+          ruby .github/pr-91-acceptance/add-test-target.rb
+          xcodebuild -project ios/App/App.xcodeproj -scheme OnboardingVerification \
+            -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build-for-testing
       - name: Verify skipping and completing the guide on separate fresh installs
         id: interaction
         timeout-minutes: 8
