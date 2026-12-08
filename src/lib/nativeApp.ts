@@ -4,7 +4,6 @@ export const nativeApp = registerPlugin<{
   openSettings(): Promise<void>;
   updateNotifications(options: { enabled: boolean }): Promise<{ authorized?: boolean }>;
   getVersion(): Promise<{ version: string; build: string }>;
-  finishLaunch(): Promise<void>;
   completeOnboarding(): Promise<void>;
   pickDeadline(options: {
     value?: number;

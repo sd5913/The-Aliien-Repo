@@ -10,17 +10,9 @@ final class AppUtilitiesPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "updateNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getVersion", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "finishLaunch", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "completeOnboarding", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickDeadline", returnType: CAPPluginReturnPromise)
     ]
-
-    @objc func finishLaunch(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            (self.bridge?.viewController as? BothPlsViewController)?.finishLaunch()
-            call.resolve()
-        }
-    }
 
     @objc func completeOnboarding(_ call: CAPPluginCall) {
         DispatchQueue.main.async {

@@ -9,7 +9,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = BothPlsViewController()
+        window?.rootViewController = LaunchViewController()
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
@@ -24,14 +24,49 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
+private final class LaunchViewController: UIViewController {
+    private let app = BothPlsViewController()
+    private var launchCover: UIViewController?
+    private var dismissalScheduled = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        addFullscreenChild(app)
+
+        // Keep the launch artwork above the entire Capacitor view while the WebView loads.
+        guard let cover = UIStoryboard(name: "LaunchScreen", bundle: .main).instantiateInitialViewController()
+        else { return }
+        cover.view.accessibilityViewIsModal = true
+        app.view.accessibilityElementsHidden = true
+        addFullscreenChild(cover)
+        launchCover = cover
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard let cover = launchCover, !dismissalScheduled else { return }
+        dismissalScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak cover] in
+            guard let self, let cover else { return }
+            cover.willMove(toParent: nil)
+            cover.view.removeFromSuperview()
+            cover.removeFromParent()
+            self.launchCover = nil
+            self.app.view.accessibilityElementsHidden = false
+        }
+    }
+
+    private func addFullscreenChild(_ controller: UIViewController) {
+        addChild(controller)
+        controller.view.frame = view.bounds
+        controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(controller.view)
+        controller.didMove(toParent: self)
+    }
+}
+
 final class BothPlsViewController: CAPBridgeViewController {
     private let onboardingKey = "bothpls.didCompleteOnboarding"
-    private let minimumLaunchDuration: TimeInterval = 1
-    private let maximumLaunchDuration: TimeInterval = 4
-    private var launchCover: UIViewController?
-    private var minimumElapsed = false
-    private var webAppReady = false
-    private var launchTimersStarted = false
 
     override func capacitorDidLoad() {
         let localization = Bundle.main.preferredLocalizations.first ?? "en"
@@ -53,48 +88,7 @@ final class BothPlsViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppUtilitiesPlugin())
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        // iOS controls the system launch screen. Reuse its storyboard for the brief in-app handoff.
-        guard let cover = UIStoryboard(name: "LaunchScreen", bundle: .main).instantiateInitialViewController()
-        else { return }
-        addChild(cover)
-        cover.view.frame = view.bounds
-        cover.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        cover.view.accessibilityViewIsModal = true
-        view.addSubview(cover.view)
-        cover.didMove(toParent: self)
-        launchCover = cover
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        guard launchCover != nil, !launchTimersStarted else { return }
-        launchTimersStarted = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + minimumLaunchDuration) { [weak self] in
-            guard let self else { return }
-            self.minimumElapsed = true
-            if self.webAppReady { self.removeLaunchCover() }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + maximumLaunchDuration) { [weak self] in
-            self?.removeLaunchCover()
-        }
-    }
-
-    func finishLaunch() {
-        webAppReady = true
-        if minimumElapsed { removeLaunchCover() }
-    }
-
     func completeOnboarding() {
         UserDefaults.standard.set(true, forKey: onboardingKey)
-    }
-
-    private func removeLaunchCover() {
-        guard let cover = launchCover else { return }
-        launchCover = nil
-        cover.willMove(toParent: nil)
-        cover.view.removeFromSuperview()
-        cover.removeFromParent()
     }
 }

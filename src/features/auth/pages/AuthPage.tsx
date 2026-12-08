@@ -32,7 +32,9 @@ export function AuthPage() {
   const { hash } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedMode = searchParams.get("mode");
-  const mode: AuthMode = isIosApp ? "login" : requestedMode === "login" || requestedMode === "reset" ? requestedMode : "register";
+  const mode: AuthMode = isIosApp
+    ? (requestedMode === "register" ? "register" : "login")
+    : (requestedMode === "login" || requestedMode === "reset" ? requestedMode : "register");
   const returnTo = accountReturnTo(searchParams.get("returnTo"));
   const { user, loading: accountLoading } = useAccount();
   const [email, setEmail] = useState("");
@@ -142,10 +144,11 @@ export function AuthPage() {
   const emailError = feedback === "auth.emailRequired" || feedback === "auth.emailInvalid";
   const heading = recoveryActive ? "auth.chooseNewPassword" : mode === "reset" ? "auth.resetPassword" : mode === "login" ? "auth.welcome" : "auth.join";
   const intro = recoveryActive ? "auth.chooseNewPasswordIntro" : mode === "reset" ? "auth.resetPasswordIntro" : mode === "login" ? "auth.loginIntro" : "auth.registerIntro";
+  const subtitle = isIosApp ? (mode === "register" ? "auth.iosRegisterIntro" : "auth.iosIntro") : intro;
   const submitLabel = pending === "email" ? "auth.submitting" : recoveryActive ? "auth.updatePassword" : mode === "reset" ? "auth.sendResetLink" : emailCodeSent ? "auth.verifyCode" : "auth.sendCode";
 
   return <PageShell showNavigation={false} headerAction={<Link className="auth-back-home" to="/">{t("auth.browse")}</Link>}><section className="auth-page">
-    <span className="eyebrow">WELCOME TO BOTHPLS</span><h1>{t(heading)}</h1><p className="auth-subtitle">{t(isIosApp ? "auth.iosIntro" : intro)}</p>
+    <span className="eyebrow">WELCOME TO BOTHPLS</span><h1>{t(heading)}</h1><p className="auth-subtitle">{t(subtitle)}</p>
     {!isIosApp && <>
     {mode !== "reset" && <div className="auth-tabs" role="tablist" aria-label={t("auth.tabs")}><button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} disabled={pending !== null} onClick={() => switchMode("login")}>{t("auth.login")}</button><button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "active" : ""} disabled={pending !== null} onClick={() => switchMode("register")}>{t("auth.register")}</button></div>}
     <form className="auth-form" onSubmit={submit}>

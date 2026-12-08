@@ -12,7 +12,15 @@ test('the usage guide is the first About item and returns to settings', async ({
   await expect(page).toHaveURL(/\/settings\/guide$/);
   await page.reload();
   await expect(page.getByRole('heading', { name: '使用说明', exact: true })).toBeVisible();
-  await expect(page.getByText('有待更新', { exact: true })).toBeVisible();
+  const guideTrack = page.locator('.ios-onboarding-slides');
+  await expect(guideTrack.getByRole('heading')).toHaveText(/今天的小决定/);
+  await guideTrack.evaluate(track => track.scrollTo({ left: track.clientWidth }));
+  await expect(guideTrack.getByRole('heading')).toHaveText(/朋友拿不定主意/);
+  await page.getByRole('button', { name: '下一步' }).click();
+  await expect(guideTrack.getByRole('heading')).toHaveText(/逛逛投票广场/);
+  await guideTrack.evaluate(track => track.scrollTo({ left: track.clientWidth }));
+  await expect(guideTrack.getByRole('heading')).toHaveText(/朋友拿不定主意/);
+  await expect(page.getByRole('button', { name: '跳过' })).toHaveCount(0);
   await page.getByRole('link', { name: '返回' }).click();
   await expect(page).toHaveURL(/\/settings\/preferences$/);
 });
