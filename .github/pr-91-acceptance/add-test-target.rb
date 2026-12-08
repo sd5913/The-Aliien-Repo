@@ -23,4 +23,6 @@ project.save
 
 scheme = Xcodeproj::XCScheme.new
 scheme.configure_with_targets(app, test, launch_target: true)
+scheme.test_action.xml_element.attributes["preferredScreenCaptureFormat"] = "screenshots"
+scheme.test_action.xml_element.attributes["systemAttachmentLifetime"] = "keepNever"
 scheme.save_as(path, "OnboardingVerification", true)

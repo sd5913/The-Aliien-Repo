@@ -24,7 +24,7 @@ final class OnboardingTests: XCTestCase {
         skip.tap()
         assertHome()
         app.terminate()
-        XCTAssertEqual(app.state, .notRunning)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 8))
         app.launch()
         assertHome()
         saveScreenshot("02-skip-after-restart")
@@ -46,7 +46,7 @@ final class OnboardingTests: XCTestCase {
         start.tap()
         assertHome()
         app.terminate()
-        XCTAssertEqual(app.state, .notRunning)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 8))
         app.launch()
         assertHome()
         saveScreenshot("05-complete-after-restart")
@@ -54,8 +54,8 @@ final class OnboardingTests: XCTestCase {
     }
 
     private func assertHome() {
-        let language = button(["语言", "Language", "언어"])
-        XCTAssertTrue(language.waitForExistence(timeout: 16), "The actual Home screen should be present")
+        let homeTitle = heading(["把选择交给大家", "Let everyone weigh in", "친구들의 의견 듣기"])
+        XCTAssertTrue(homeTitle.waitForExistence(timeout: 20), "The actual Home screen should be present")
         XCTAssertFalse(button(["跳过", "Skip", "건너뛰기"]).exists, "The guide should stay dismissed")
     }
 

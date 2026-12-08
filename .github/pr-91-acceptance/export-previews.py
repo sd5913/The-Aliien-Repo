@@ -39,6 +39,9 @@ for name, source in sorted(paths.items()):
     preview = folder / (name + "-preview.png")
     with Image.open(source) as original:
         image = original.convert("RGB")
+        full = folder / (name + ".png")
+        if full != source:
+            image.save(full)
         image.thumbnail((500, 920))
         image.save(preview, optimize=True)
     content = preview.read_bytes()

@@ -65,6 +65,12 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme OnboardingVerification \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build-for-testing
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          scheme = Path("ios/App/App.xcodeproj/xcshareddata/xcschemes/OnboardingVerification.xcscheme")
+          assert ET.parse(scheme).find("TestAction").get("preferredScreenCaptureFormat") == "screenshots"
+          PY
       - name: Verify skipping and completing the guide on separate fresh installs
         id: interaction
         timeout-minutes: 8
@@ -106,7 +112,6 @@ jobs:
           path: |
             ${{ runner.temp }}/iphone-acceptance/*.png
             ${{ runner.temp }}/iphone-acceptance/*.json
-            ${{ runner.temp }}/iphone-acceptance/*-attachments
             ${{ runner.temp }}/iphone-acceptance/timing-frames
           if-no-files-found: warn
           retention-days: 30

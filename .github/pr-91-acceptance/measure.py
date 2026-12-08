@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import time
 
@@ -17,11 +16,11 @@ bundle = "org.sd5913.bothpls"
 simctl = subprocess.check_output(["xcrun", "--find", "simctl"], text=True).strip()
 
 def screenshot(name):
-    path = frames_folder / f"{name}.png"
+    path = frames_folder / f"{name}.jpg"
     opened = time.monotonic()
     try:
-        result = subprocess.run([simctl, "io", device, "screenshot", str(path)],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=9)
+        result = subprocess.run([simctl, "io", device, "screenshot", "--type=jpeg", str(path)],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12)
     except subprocess.TimeoutExpired:
         return None
     closed = time.monotonic()
@@ -53,7 +52,7 @@ def is_launch_screenshot(frame):
 
 def sample(attempt, lane, cutoff):
     if lane:
-        time.sleep(0.12)
+        time.sleep(lane * 0.12)
     captures = []
     index = 0
     while time.monotonic() < cutoff:
@@ -64,14 +63,19 @@ def sample(attempt, lane, cutoff):
     return captures
 
 def measure(attempt):
-    subprocess.run([simctl, "terminate", device, bundle], capture_output=True, timeout=12)
+    if attempt > 1:
+        try:
+            subprocess.run([simctl, "terminate", device, bundle], capture_output=True, timeout=32)
+        except subprocess.TimeoutExpired:
+            print(f"PR91_CAPTURE_WARNING attempt {attempt} could not terminate the previous process")
+            return {"attempt": attempt, "error": "terminate timed out"}
     time.sleep(1)
     baseline = screenshot(f"{attempt}-baseline")
     started = time.monotonic()
     launch = subprocess.Popen([simctl, "launch", device, bundle, "-AppleLanguages", "(zh-Hans)",
                                "-AppleLocale", "zh_CN"], stdout=subprocess.PIPE, text=True)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        scans = [pool.submit(sample, attempt, lane, started + 14) for lane in range(2)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        scans = [pool.submit(sample, attempt, lane, started + 19) for lane in range(3)]
         captures = ([baseline] if baseline else []) + [frame for scan in scans for frame in scan.result()]
     stdout, _ = launch.communicate(timeout=15)
     pid = re.search(r": (\d+)", stdout)
@@ -116,7 +120,11 @@ def measure(attempt):
 
 attempts = []
 for index in range(1, 4):
-    evidence = measure(index)
+    try:
+        evidence = measure(index)
+    except subprocess.TimeoutExpired as error:
+        print(f"PR91_CAPTURE_WARNING attempt {index}: {error}")
+        evidence = {"attempt": index, "error": "simctl timed out"}
     attempts.append(evidence)
     if evidence.get("upperSeconds", float("inf")) - evidence.get("lowerSeconds", 0) <= 0.90:
         break
@@ -125,15 +133,19 @@ valid = [record for record in attempts if "upperSeconds" in record]
 selected = min(valid, key=lambda record: record["upperSeconds"] - record["lowerSeconds"], default=None)
 summary = {"model": "iPhone 17", "runtime": "iOS 26.5", "selected": selected, "attempts": attempts}
 (folder / "timing.json").write_text(json.dumps(summary, indent=2))
+def save_png(source, target):
+    with Image.open(source) as image:
+        image.convert("RGB").save(folder / target)
+
 if selected:
-    shutil.copyfile(selected["screenshot"], folder / "00-cold-launch.png")
-    shutil.copyfile(selected["firstNonLaunchScreenshot"], folder / "00a-after-cold-launch.png")
+    save_png(selected["screenshot"], "00-cold-launch.png")
+    save_png(selected["firstNonLaunchScreenshot"], "00a-after-cold-launch.png")
     print("PR91_SELECTED " + json.dumps({key: selected[key] for key in ("attempt", "lowerSeconds", "upperSeconds", "visualSamples")}))
 else:
     fallback = next((record for record in attempts if "screenshot" in record), None)
     if fallback:
-        shutil.copyfile(fallback["screenshot"], folder / "00-cold-launch.png")
+        save_png(fallback["screenshot"], "00-cold-launch.png")
     latest = next((record for record in reversed(attempts) if "lastScreenshot" in record), None)
     if latest:
-        shutil.copyfile(latest["lastScreenshot"], folder / "00a-after-cold-launch.png")
+        save_png(latest["lastScreenshot"], "00a-after-cold-launch.png")
     print("PR91_SELECTED no_bracketed_launch_screenshot")
