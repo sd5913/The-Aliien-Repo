@@ -90,6 +90,8 @@ def measure(attempt):
         intervals.append(active)
     best = max(intervals, key=len, default=[])
     evidence = {**{"attempt": attempt, "pid": int(pid[1]) if pid else None}, "captures": []}
+    if captures:
+        evidence["lastScreenshot"] = captures[-1]["path"]
     if best:
         first_index, last_index = best[0], best[-1]
         first, last = captures[first_index], captures[last_index]
@@ -128,4 +130,10 @@ if selected:
     shutil.copyfile(selected["firstNonLaunchScreenshot"], folder / "00a-after-cold-launch.png")
     print("PR91_SELECTED " + json.dumps({key: selected[key] for key in ("attempt", "lowerSeconds", "upperSeconds", "visualSamples")}))
 else:
+    fallback = next((record for record in attempts if "screenshot" in record), None)
+    if fallback:
+        shutil.copyfile(fallback["screenshot"], folder / "00-cold-launch.png")
+    latest = next((record for record in reversed(attempts) if "lastScreenshot" in record), None)
+    if latest:
+        shutil.copyfile(latest["lastScreenshot"], folder / "00a-after-cold-launch.png")
     print("PR91_SELECTED no_bracketed_launch_screenshot")

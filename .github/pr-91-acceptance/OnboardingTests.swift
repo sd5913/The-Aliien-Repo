@@ -8,6 +8,14 @@ final class OnboardingTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
     }
 
+    override func tearDown() {
+        if (testRun?.failureCount ?? 0) > 0 {
+            let scenario = name.contains("testSkipPersists") ? "skip" : "complete"
+            saveScreenshot("failure-\(scenario)")
+        }
+        super.tearDown()
+    }
+
     func testSkipPersistsAfterRestart() {
         app.launch()
         let skip = button(["跳过", "Skip", "건너뛰기"])

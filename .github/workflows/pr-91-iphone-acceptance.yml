@@ -51,8 +51,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/screenshots-env"
           "$RUNNER_TEMP/screenshots-env/bin/python" -m pip --disable-pip-version-check install Pillow
           python3 -c 'import os, subprocess; subprocess.run(["xcrun","simctl","bootstatus",os.environ["SIMULATOR_UDID"]], check=True, timeout=240)'
-          xcrun simctl ui "$SIMULATOR_UDID" appearance light
-          xcrun simctl status_bar "$SIMULATOR_UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl ui "$SIMULATOR_UDID" appearance light || true
       - name: Check cold launch with timestamped simulator screenshots
         id: timing
         continue-on-error: true

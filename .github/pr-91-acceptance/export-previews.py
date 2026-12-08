@@ -10,7 +10,7 @@ from PIL import Image
 folder = Path(os.environ["EVIDENCE"])
 labels = {
     "00-cold-launch", "00a-after-cold-launch", "01-first-run-guide", "02-skip-after-restart",
-    "03-second-step", "04-final-step", "05-complete-after-restart",
+    "03-second-step", "04-final-step", "05-complete-after-restart", "failure-skip", "failure-complete",
 }
 paths = {path.stem: path for path in folder.glob("*.png") if path.stem in labels}
 
