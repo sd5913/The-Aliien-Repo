@@ -2,7 +2,6 @@
   width: 100%;
   height: 100%;
   overflow: auto;
-  color: #2d1735;
   background: #fdfcfe;
 }
 
@@ -66,6 +65,7 @@
 }
 
 .ios-onboarding-brand strong {
+  color: #462992;
   font-style: italic;
   font-synthesis: style;
 }
