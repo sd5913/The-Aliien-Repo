@@ -14,11 +14,20 @@ test('the usage guide is the first About item and returns to settings', async ({
   await expect(page.getByRole('heading', { name: '使用说明', exact: true })).toBeVisible();
   const guideTrack = page.locator('.ios-onboarding-slides');
   await expect(guideTrack.getByRole('heading')).toHaveText(/今天的小决定/);
-  await guideTrack.evaluate(track => track.scrollTo({ left: track.clientWidth }));
+  const swipe = (fromX, toX, fromY = 200, toY = 200) => guideTrack.evaluate((track, coordinates) => {
+    const [x1, x2, y1, y2] = coordinates;
+    const start = new Touch({ identifier: 1, target: track, clientX: x1, clientY: y1 });
+    const end = new Touch({ identifier: 1, target: track, clientX: x2, clientY: y2 });
+    track.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [start], changedTouches: [start] }));
+    track.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [end] }));
+  }, [fromX, toX, fromY, toY]);
+  await swipe(270, 225, 150, 300);
+  await expect(guideTrack.getByRole('heading')).toHaveText(/今天的小决定/);
+  await swipe(285, 75);
   await expect(guideTrack.getByRole('heading')).toHaveText(/朋友拿不定主意/);
   await page.getByRole('button', { name: '下一步' }).click();
   await expect(guideTrack.getByRole('heading')).toHaveText(/逛逛投票广场/);
-  await guideTrack.evaluate(track => track.scrollTo({ left: track.clientWidth }));
+  await swipe(75, 285);
   await expect(guideTrack.getByRole('heading')).toHaveText(/朋友拿不定主意/);
   await expect(page.getByRole('button', { name: '跳过' })).toHaveCount(0);
   await page.getByRole('link', { name: '返回' }).click();

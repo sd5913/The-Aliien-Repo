@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type TouchEvent } from "react";
 import logo from "../../../images/logo.png";
 import { AppIcon } from "../../components/ui/AppIcon";
 import { useLocale } from "../../i18n/LocaleProvider";
@@ -16,6 +16,7 @@ type Props = {
 export function OnboardingGuide({ onComplete, completing = false }: Props) {
   const { t } = useLocale();
   const slides = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const [position, setPosition] = useState(0);
   const firstRun = Boolean(onComplete);
   const last = position === steps.length - 1;
@@ -23,7 +24,31 @@ export function OnboardingGuide({ onComplete, completing = false }: Props) {
 
   function showSlide(index: number) {
     const track = slides.current;
-    if (track) track.scrollTo({ left: track.clientWidth * index });
+    if (track && index >= 0 && index < steps.length) {
+      track.scrollTo({ left: track.clientWidth * index });
+    }
+  }
+
+  function startSwipe(event: TouchEvent<HTMLDivElement>) {
+    const finger = event.touches[0];
+    touchStart.current = event.touches.length === 1
+      ? { id: finger.identifier, x: finger.clientX, y: finger.clientY }
+      : null;
+  }
+
+  function endSwipe(event: TouchEvent<HTMLDivElement>) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+
+    const finger = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
+    if (!finger) return;
+
+    const deltaX = finger.clientX - start.x;
+    const deltaY = finger.clientY - start.y;
+    if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+
+    showSlide(position + (deltaX < 0 ? 1 : -1));
   }
 
   return (
@@ -33,6 +58,9 @@ export function OnboardingGuide({ onComplete, completing = false }: Props) {
         <strong>BothPls</strong>
       </header>
       <div ref={slides} className="ios-onboarding-slides"
+        onTouchStart={startSwipe}
+        onTouchEnd={endSwipe}
+        onTouchCancel={() => { touchStart.current = null; }}
         onScroll={(event) => {
           const { clientWidth, scrollLeft } = event.currentTarget;
           if (clientWidth > 0) {
