@@ -35,6 +35,7 @@ final class OnboardingTests: XCTestCase {
         app.launch()
         let next = button(["下一步", "Next", "다음"])
         XCTAssertTrue(next.waitForExistence(timeout: 16), "The guide should be present after a fresh install")
+        saveScreenshot("01-first-run-guide")
         next.tap()
         XCTAssertTrue(heading(["朋友拿不定主意", "A friend can’t decide", "친구가 고민하고 있나요"]).waitForExistence(timeout: 8))
         saveScreenshot("03-second-step")
