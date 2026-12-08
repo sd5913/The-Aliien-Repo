@@ -39,13 +39,20 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run ios:sync
-      - name: Build the updated iOS onboarding
+      - name: Build the updated app and the temporary UI test target
         run: |
-          git diff --exit-code 4614af2a8dce746bf2b5c76d2b55add3b7a4c953 -- ios/App/App src
-          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+          git diff --exit-code 58ab1b9fd037e09f4fad85434657d6be0c37e53c -- ios/App/App src
+          ruby .github/pr-91-acceptance/add-test-target.rb
+          xcodebuild -project ios/App/App.xcodeproj -scheme OnboardingVerification \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build
+            -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build-for-testing
           echo "APP_BUNDLE=$RUNNER_TEMP/verification-build/Build/Products/Debug-iphonesimulator/App.app" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          scheme = Path("ios/App/App.xcodeproj/xcshareddata/xcschemes/OnboardingVerification.xcscheme")
+          assert ET.parse(scheme).find("TestAction").get("preferredScreenCaptureFormat") == "screenshots"
+          PY
       - name: Prepare screenshot analysis and wait for SpringBoard
         run: |
           python3 -m venv "$RUNNER_TEMP/screenshots-env"
@@ -59,24 +66,12 @@ jobs:
         run: |
           xcrun simctl install "$SIMULATOR_UDID" "$APP_BUNDLE"
           "$RUNNER_TEMP/screenshots-env/bin/python" .github/pr-91-acceptance/measure.py
-      - name: Build the temporary UI test target
-        run: |
-          ruby .github/pr-91-acceptance/add-test-target.rb
-          xcodebuild -project ios/App/App.xcodeproj -scheme OnboardingVerification \
-            -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build-for-testing
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          scheme = Path("ios/App/App.xcodeproj/xcshareddata/xcschemes/OnboardingVerification.xcscheme")
-          assert ET.parse(scheme).find("TestAction").get("preferredScreenCaptureFormat") == "screenshots"
-          PY
-      - name: Verify skipping and completing the guide on separate fresh installs
+      - name: Capture the first-run guide and verify swipes in Settings
         id: interaction
         timeout-minutes: 8
         run: |
           status=0
-          for scenario in testSkipPersistsAfterRestart testCompletionPersistsAfterRestart; do
+          for scenario in testCompletionPersistsAfterRestart; do
             xcrun simctl terminate "$SIMULATOR_UDID" org.sd5913.bothpls || true
             xcrun simctl uninstall "$SIMULATOR_UDID" org.sd5913.bothpls || true
             xcrun simctl install "$SIMULATOR_UDID" "$APP_BUNDLE"

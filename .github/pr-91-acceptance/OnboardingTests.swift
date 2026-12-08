@@ -77,15 +77,19 @@ final class OnboardingTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         saveScreenshot("07-settings-guide-create")
         let web = app.webViews.firstMatch
-        web.swipeLeft()
+        endSwipePoint(in: web, x: 0.81).press(forDuration: 0.05, thenDragTo: endSwipePoint(in: web, x: 0.19))
         XCTAssertTrue(second.waitForExistence(timeout: 10))
         saveScreenshot("08-settings-guide-vote")
-        web.swipeLeft()
+        endSwipePoint(in: web, x: 0.81).press(forDuration: 0.05, thenDragTo: endSwipePoint(in: web, x: 0.19))
         XCTAssertTrue(third.waitForExistence(timeout: 10))
         saveScreenshot("09-settings-guide-square")
-        web.swipeRight()
+        endSwipePoint(in: web, x: 0.19).press(forDuration: 0.05, thenDragTo: endSwipePoint(in: web, x: 0.81))
         XCTAssertTrue(second.waitForExistence(timeout: 10))
         print("PR91_RESULT settings guide verified two left swipes and one right swipe")
+    }
+
+    private func endSwipePoint(in view: XCUIElement, x: CGFloat) -> XCUICoordinate {
+        view.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.53))
     }
 
     private func assertHome() {
