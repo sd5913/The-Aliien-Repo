@@ -6,12 +6,19 @@ import { router } from "./router";
 import { AccountProvider } from "../features/auth/components/AccountProvider";
 import { PastePollPrompt } from "../features/polls/components/PastePollPrompt";
 import { isIosApp } from "../lib/platform";
+import { IosStartup } from "../features/onboarding/IosStartup";
 
 const openPastedPoll = (path: string) => { void router.navigate(path); };
 
 export function App() {
-  return <LocaleProvider><AccountProvider><ShareProvider>
+  return <LocaleProvider>
+    {isIosApp ? <IosStartup><AppRoutes /></IosStartup> : <AppRoutes />}
+  </LocaleProvider>;
+}
+
+function AppRoutes() {
+  return <AccountProvider><ShareProvider>
     <RouterProvider router={router} />
     {isIosApp && <PastePollPrompt openPoll={openPastedPoll} />}
-  </ShareProvider></AccountProvider></LocaleProvider>;
+  </ShareProvider></AccountProvider>;
 }
