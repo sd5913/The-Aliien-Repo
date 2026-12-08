@@ -41,7 +41,7 @@ jobs:
       - run: npm run ios:sync
       - name: Build the updated iOS onboarding
         run: |
-          git diff --exit-code 37c83a5462138c715c315f6f9763a3b9c7461bab -- ios/App/App src
+          git diff --exit-code 4614af2a8dce746bf2b5c76d2b55add3b7a4c953 -- ios/App/App src
           xcodebuild -project ios/App/App.xcodeproj -scheme App \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -derivedDataPath "$RUNNER_TEMP/verification-build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build
