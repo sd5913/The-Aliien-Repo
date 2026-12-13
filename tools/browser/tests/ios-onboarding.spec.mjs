@@ -26,13 +26,13 @@ test('first iOS visit shows three localized pages and completing them keeps the 
   await mockStartup(page);
   await page.goto('/');
   const onboarding = page.getByRole('main', { name: '首次使用引导' });
-  await expect(onboarding.getByRole('heading')).toHaveText(/今天的小决定/);
+  await expect(onboarding.getByRole('heading')).toHaveText(/发起投票/);
   await expect.poll(() => page.evaluate(() => window.launchReadyCalls)).toBe(1);
 
   await onboarding.getByRole('button', { name: '下一步' }).click();
-  await expect(onboarding.getByRole('heading')).toHaveText(/朋友拿不定主意/);
+  await expect(onboarding.getByRole('heading')).toHaveText(/帮朋友选/);
   await onboarding.getByRole('button', { name: '第 1 步，共 3 步' }).click();
-  await expect(onboarding.getByRole('heading')).toHaveText(/今天的小决定/);
+  await expect(onboarding.getByRole('heading')).toHaveText(/发起投票/);
   await onboarding.getByRole('button', { name: '第 3 步，共 3 步' }).click();
   await expect(onboarding.getByRole('heading')).toHaveText(/逛逛投票广场/);
   await onboarding.getByRole('button', { name: '开始使用' }).click();
@@ -47,7 +47,7 @@ test('skipping the guide preserves the original poll URL and persists the choice
   await mockStartup(page, { localization: 'en' });
   await page.goto(`/poll/${pollId}`);
   const onboarding = page.getByRole('main', { name: 'Getting started' });
-  await expect(onboarding.getByRole('heading')).toHaveText(/Got a small decision/);
+  await expect(onboarding.getByRole('heading')).toHaveText(/Create a poll/);
   await onboarding.getByRole('button', { name: 'Skip' }).click();
   await expect(onboarding).toHaveCount(0);
   await expect(page).toHaveURL(`/poll/${pollId}`);
