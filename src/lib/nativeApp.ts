@@ -4,6 +4,8 @@ export const nativeApp = registerPlugin<{
   openSettings(): Promise<void>;
   updateNotifications(options: { enabled: boolean }): Promise<{ authorized?: boolean }>;
   getVersion(): Promise<{ version: string; build: string }>;
+  finishLaunch(): Promise<void>;
+  completeOnboarding(): Promise<void>;
   pickDeadline(options: {
     value?: number;
     locale: string;
@@ -14,3 +16,9 @@ export const nativeApp = registerPlugin<{
     cancelLabel: string;
   }): Promise<{ value?: number }>;
 }>("AppUtilities");
+
+declare global {
+  interface Window {
+    bothPlsNeedsOnboarding?: boolean;
+  }
+}
