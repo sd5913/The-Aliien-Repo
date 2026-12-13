@@ -1,17 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
-import { useLocale } from "../../i18n/LocaleProvider";
+import { translate, type MessageKey, type MessageValues } from "../../i18n/catalog";
+import { iosLocale } from "../../i18n/locale";
 import { nativeApp } from "../../lib/nativeApp";
-import logo from "./assets/brand.png";
-import create from "./assets/create.png";
-import vote from "./assets/vote.png";
-import square from "./assets/square.png";
-import createVote from "./assets/create-vote.png";
-import voteSquare from "./assets/vote-square.png";
+import logo from "../../../images/logo.png";
+import createEn from "./assets/localized/en/01-create.svg";
+import voteEn from "./assets/localized/en/02-vote.svg";
+import squareEn from "./assets/localized/en/03-square.svg";
+import createKo from "./assets/localized/ko/01-create.svg";
+import voteKo from "./assets/localized/ko/02-vote.svg";
+import squareKo from "./assets/localized/ko/03-square.svg";
+import createZh from "./assets/localized/zh-CN/01-create.svg";
+import voteZh from "./assets/localized/zh-CN/02-vote.svg";
+import squareZh from "./assets/localized/zh-CN/03-square.svg";
 import "./iosOnboarding.css";
 
 const steps = ["create", "vote", "square"] as const;
-const artwork = { create, vote, square };
-const seams = [createVote, voteSquare];
+const artwork = {
+  "en-US": { create: createEn, vote: voteEn, square: squareEn },
+  "ko-KR": { create: createKo, vote: voteKo, square: squareKo },
+  "zh-CN": { create: createZh, vote: voteZh, square: squareZh },
+};
 
 export function IosStartup({ children }: { children: ReactNode }) {
   const [showOnboarding, setShowOnboarding] = useState(() => window.bothPlsNeedsOnboarding === true);
@@ -37,7 +45,8 @@ export function IosStartup({ children }: { children: ReactNode }) {
 }
 
 function Onboarding({ onComplete }: { onComplete: () => void }) {
-  const { t } = useLocale();
+  const locale = iosLocale(window.bothPlsBundleLocalization ?? navigator.language);
+  const t = (key: MessageKey, values?: MessageValues) => translate(locale, key, values);
   const [position, setPosition] = useState(0);
   const carousel = useRef<HTMLDivElement>(null);
   const last = position === steps.length - 1;
@@ -52,15 +61,17 @@ function Onboarding({ onComplete }: { onComplete: () => void }) {
     const { scrollLeft, clientWidth } = event.currentTarget;
     if (!clientWidth) return;
     const nearestPage = Math.round(scrollLeft / clientWidth);
-    event.currentTarget.toggleAttribute("data-between-slides", Math.abs(scrollLeft - nearestPage * clientWidth) > 1);
     setPosition(Math.max(0, Math.min(steps.length - 1, nearestPage)));
   }
 
   return (
-    <main className="ios-onboarding" aria-label={t("onboarding.title")}>
+    <main className="ios-onboarding" lang={locale} aria-label={t("onboarding.title")}>
       <div className="ios-onboarding-layout">
         <header className="ios-onboarding-brand">
-          <img src={logo} alt="BothPls" width={98} height={17.45} draggable={false} />
+          <div className="ios-onboarding-wordmark">
+            <img src={logo} alt="" width={26} height={26} draggable={false} />
+            <span lang="en">BothPls</span>
+          </div>
           {!last && (
             <button type="button" className="ios-onboarding-skip" onClick={onComplete}>{t("onboarding.skip")}</button>
           )}
@@ -70,11 +81,8 @@ function Onboarding({ onComplete }: { onComplete: () => void }) {
             <div key={step} className="ios-onboarding-slide" aria-hidden={index !== position}>
               <div className="ios-onboarding-visual">
                 <div className="ios-onboarding-artwork-frame">
-                  <img className="ios-onboarding-artwork" src={artwork[step]} alt=""
-                    width={1516} height={1690} draggable={false} />
-                  {index < seams.length && (
-                    <img className="ios-onboarding-seam" src={seams[index]} alt="" draggable={false} />
-                  )}
+                  <img className="ios-onboarding-artwork" src={artwork[locale][step]} alt=""
+                    width={379} height={423} draggable={false} />
                 </div>
                 <div className="ios-onboarding-copy">
                   <h1>{t(`onboarding.${step}`)}</h1>

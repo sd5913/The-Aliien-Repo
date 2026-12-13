@@ -46,10 +46,21 @@
   min-height: 44px;
 }
 
-.ios-onboarding-brand img {
+.ios-onboarding-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--deep-purple);
+  font: 800 18px/1.2 "Nunito", sans-serif;
+}
+
+.ios-onboarding-wordmark img {
   display: block;
-  width: 98px;
-  height: auto;
+  flex: none;
+}
+
+.ios-onboarding-wordmark span {
+  font: inherit;
 }
 
 .ios-onboarding-skip {
@@ -91,43 +102,13 @@
 }
 
 .ios-onboarding-artwork-frame {
-  position: relative;
-  width: min(100%, max(180px, calc((100dvh - 320px) * 379 / 422.5)));
+  width: min(100%, max(180px, calc((100dvh - 320px) * 379 / 423)));
 }
 
 .ios-onboarding-artwork {
   display: block;
   width: 100%;
   height: auto;
-}
-
-.ios-onboarding-seam { display: none; }
-
-/* Bridge the ribbon only when the artwork spans the full slide width. */
-@media (max-aspect-ratio: 1/2) and (min-height: 780px) and (max-width: 420px) {
-  .ios-onboarding-carousel[data-between-slides] .ios-onboarding-slide {
-    --seam-left: 1.5831%;
-    --seam-right: 1.5831%;
-  }
-
-  .ios-onboarding-carousel[data-between-slides] .ios-onboarding-slide:first-child { --seam-left: 0%; }
-  .ios-onboarding-carousel[data-between-slides] .ios-onboarding-slide:last-child { --seam-right: 0%; }
-
-  .ios-onboarding-carousel[data-between-slides] .ios-onboarding-artwork {
-    clip-path: inset(0 var(--seam-right) 0 var(--seam-left));
-  }
-
-  .ios-onboarding-carousel[data-between-slides] .ios-onboarding-seam {
-    position: absolute;
-    z-index: 1;
-    top: 0;
-    left: 98.4169%;
-    display: block;
-    width: 3.1662%;
-    height: 100%;
-    max-width: none;
-    pointer-events: none;
-  }
 }
 
 .ios-onboarding-copy {
