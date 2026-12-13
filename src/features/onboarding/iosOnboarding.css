@@ -8,6 +8,8 @@
   color: var(--onboarding-ink);
   background: var(--onboarding-paper);
   font-family: var(--font-body);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .ios-onboarding:lang(zh) {
@@ -97,7 +99,6 @@
   display: block;
   width: 100%;
   height: auto;
-  user-select: none;
 }
 
 .ios-onboarding-seam { display: none; }
