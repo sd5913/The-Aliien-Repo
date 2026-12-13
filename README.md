@@ -1,4 +1,5 @@
 [简体中文](docs/README.zh-CN.md)
+[Notion pages](https://sevenjelly.notion.site/SD5913-The-Aliien-Repo-BothPls-420804a7ab24800eb436ea7c0e4db959?source=copy_link)
 
 # BothPls
 
