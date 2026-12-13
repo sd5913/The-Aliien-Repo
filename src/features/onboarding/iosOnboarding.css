@@ -109,6 +109,8 @@
   display: block;
   width: 100%;
   height: auto;
+  pointer-events: none;
+  -webkit-touch-callout: none;
 }
 
 .ios-onboarding-copy {
