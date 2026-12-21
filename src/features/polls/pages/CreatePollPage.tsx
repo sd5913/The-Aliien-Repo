@@ -122,9 +122,12 @@ export function CreatePollPage() {
         option.id === id ? { ...option, name } : option,
       ),
     );
+  const hasEmptyOption = !editingId && options.some(
+    (option) => !option.name.trim() && !option.imageUrl?.trim(),
+  );
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canEdit || !canCopy || !user || saving || uploadCount > 0) return;
+    if (!canEdit || !canCopy || !user || saving || uploadCount > 0 || hasEmptyOption) return;
     const cleanOptions = options.map((option, index) => ({
       ...option,
       name: option.name.trim() || String.fromCharCode(65 + index),
@@ -176,7 +179,7 @@ export function CreatePollPage() {
       showHeaderTitle
       footer={
         <div className="create-submit-footer">
-          <PurpleButton type="submit" form="create-poll-form" fullWidth disabled={draftReady !== draftKey || saving || uploadCount > 0 || !title.trim() || options.length < 2 || options.length > 5}>
+          <PurpleButton type="submit" form="create-poll-form" fullWidth disabled={draftReady !== draftKey || saving || uploadCount > 0 || !title.trim() || options.length < 2 || options.length > 5 || hasEmptyOption}>
             {saving ? t("common.saving") : submitLabel}
           </PurpleButton>
         </div>
@@ -236,7 +239,9 @@ export function CreatePollPage() {
                   onChange={(event) =>
                     updateOption(option.id, event.target.value)
                   }
-                  placeholder={t("poll.blankOptionLetter", { letter: String.fromCharCode(65 + index) })}
+                  placeholder={editingId || option.imageUrl?.trim()
+                    ? t("poll.blankOptionLetter", { letter: String.fromCharCode(65 + index) })
+                    : t("poll.indexedOptionName", { index: index + 1 })}
                   maxLength={60}
                 />
               </div>
