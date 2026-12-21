@@ -16,7 +16,7 @@ test('results request ballots and comments only for the selected poll', async ({
   }
 });
 
-test('new polls render without fetching poll data, while editing reads metadata only', async ({ page }) => {
+test('new polls render without fetching poll data, while editing reads only the selected poll and its votes', async ({ page }) => {
   const state = await mockApp(page);
   await page.goto('/create');
   await expect(page.getByRole('textbox').first()).toBeVisible();
@@ -32,10 +32,10 @@ test('new polls render without fetching poll data, while editing reads metadata 
 
   await page.goto(`/create?id=${pollId}`);
   await expect(page.getByRole('textbox').first()).toHaveValue('浏览器测试投票');
-  expect(state.requests.length).toBeGreaterThan(0);
+  expect(new Set(state.requests.map(request => request.path))).toEqual(new Set(['/rest/v1/polls', '/rest/v1/votes']));
   for (const request of state.requests) {
-    expect(request.path).toBe('/rest/v1/polls');
-    expect(new URLSearchParams(request.search).get('id')).toBe(`eq.${pollId}`);
+    const filter = request.path === '/rest/v1/polls' ? 'id' : 'poll_id';
+    expect(new URLSearchParams(request.search).get(filter)).toBe(`eq.${pollId}`);
   }
 });
 

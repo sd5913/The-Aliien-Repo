@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AppIcon } from "../../../components/ui/AppIcon";
 import { Modal } from "../../../components/ui/Modal";
 import { useLocale } from "../../../i18n/LocaleProvider";
 import { nativeApp } from "../../../lib/nativeApp";
@@ -53,14 +54,15 @@ export function DeadlineField({ value, onChange }: { value: string | null; onCha
 
   return (
     <>
-      <div className="deadline-row" ref={row}>
+      <div className="poll-setting deadline-row" ref={row}>
         <span className="field-label" id="deadline-label">{t("poll.deadline")}</span>
         <div className="deadline-actions">
-          <button className={`text-input deadline-trigger${value ? "" : " deadline-trigger-unset"}`} type="button" disabled={picking}
+          <button className="deadline-trigger" type="button" disabled={picking}
             aria-labelledby="deadline-label deadline-value" onClick={() => void open()}>
             <span id="deadline-value">{display}</span>
+            <AppIcon name="chevronRight" size={16} inheritColor />
           </button>
-          {value && <button className="button-soft deadline-clear" type="button" onClick={() => onChange(null)}>{t("poll.noDeadline")}</button>}
+          {value && <button className="deadline-clear" type="button" onClick={() => onChange(null)}>{t("poll.noDeadline")}</button>}
         </div>
       </div>
       {local && createPortal(<Modal title={t("poll.deadline")} showSparkle={false} onClose={() => setLocal(null)} actions={<>

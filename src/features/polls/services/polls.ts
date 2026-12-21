@@ -95,19 +95,18 @@ function toPollView(row: PollRow, votes: VoteRow[], comments: CommentRow[]): Pol
 }
 
 const POLL_SELECT =
-  "comment_mode,id,title,description,status,author_name,owner_id,is_public,visibility_reviewed_at,emoji,created_at,closed_at,poll_options(*)";
-const LEGACY_POLL_SELECT =
   "id,title,description,status,author_name,owner_id,is_public,emoji,created_at,closed_at,poll_options(*)";
+const COMMENT_SELECT = "id,poll_id,voter_id,nickname,avatar,body,option_id,created_at";
 
 const CARD_SELECT =
   "id,title,description,status,owner_id,is_public,visibility_reviewed_at,created_at,closed_at,poll_options(*),votes(count)";
 const LEGACY_CARD_SELECT =
   "id,title,description,status,owner_id,is_public,created_at,closed_at,poll_options(*),votes(count)";
 
-function isMissingVisibilityColumn(error: { code?: string; message?: string } | null): boolean {
+function isMissingColumn(error: SupabaseReadError | null, column: string): boolean {
   // Keep reads available while the frontend and database migration roll out independently.
   return Boolean(error && ["42703", "PGRST204"].includes(error.code ?? "")
-    && error.message?.includes("visibility_reviewed_at"));
+    && error.message?.includes(column));
 }
 
 interface SupabaseReadError {
@@ -115,6 +114,22 @@ interface SupabaseReadError {
   message?: string;
   details?: string;
   hint?: string;
+}
+
+// Cache only confirmed schema gaps for this page load so auto-refresh doesn't repeat failed requests.
+const unavailableColumns = new Set<string>();
+
+async function readWithOptionalColumns<T extends { error: SupabaseReadError | null }>(
+  required: string, optional: string[], query: (columns: string) => PromiseLike<T>,
+): Promise<T> {
+  let columns = optional.filter(column => !unavailableColumns.has(column));
+  while (true) {
+    const result = await query([required, ...columns].join(","));
+    const missing = columns.find(column => isMissingColumn(result.error, column));
+    if (!missing) return result;
+    unavailableColumns.add(missing);
+    columns = columns.filter(column => column !== missing);
+  }
 }
 
 function isLegacyAccountReadError(error: SupabaseReadError | null, endpoint: string): boolean {
@@ -140,7 +155,7 @@ export async function fetchSquarePolls(participant?: ParticipantProfile | null, 
     .or("closed_at.is.null,closed_at.gt.now")
     .order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limit);
   const initial = await runQuery(CARD_SELECT);
-  const result = isMissingVisibilityColumn(initial.error)
+  const result = isMissingColumn(initial.error, "visibility_reviewed_at")
     ? await runQuery(LEGACY_CARD_SELECT)
     : initial;
   const { data, error } = result;
@@ -173,7 +188,7 @@ export async function fetchOwnedPollsPage(ownerId: string, offset: number, filte
     return query;
   };
   let result = await runQuery(CARD_SELECT);
-  if (isMissingVisibilityColumn(result.error)) result = await runQuery(LEGACY_CARD_SELECT);
+  if (isMissingColumn(result.error, "visibility_reviewed_at")) result = await runQuery(LEGACY_CARD_SELECT);
   const { data, error } = result;
   if (error) throw error;
   const rows = (data ?? []) as unknown as PollRow[];
@@ -218,14 +233,13 @@ export async function fetchRecentPolls(accountId?: string, page = 0): Promise<{ 
   };
 }
 
-export async function fetchPoll(pollId: string, metadataOnly = false): Promise<Poll | null> {
+export async function fetchPoll(pollId: string, forEdit = false): Promise<Poll | null> {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pollId)) return null;
 
-  const initial = await supabase.from("polls").select(POLL_SELECT).eq("id", pollId).maybeSingle();
-  const result = isMissingVisibilityColumn(initial.error)
-    ? await supabase.from("polls").select(LEGACY_POLL_SELECT).eq("id", pollId).maybeSingle()
-    : initial;
-  const { data, error } = result;
+  const { data, error } = await readWithOptionalColumns(
+    POLL_SELECT, ["visibility_reviewed_at", "comment_mode"],
+    columns => supabase.from("polls").select(columns).eq("id", pollId).maybeSingle(),
+  );
   if (error) throw error;
   if (!data) {
     const participant = readParticipant();
@@ -239,16 +253,22 @@ export async function fetchPoll(pollId: string, metadataOnly = false): Promise<P
     if (!linked) return null;
     if (linked.deleted) throw new Error("POLL_DELETED");
     const detail = linked as { poll: PollRow; votes: VoteRow[]; comments: CommentRow[] };
-    return toPollView(detail.poll, metadataOnly ? [] : detail.votes, metadataOnly ? [] : detail.comments);
+    return toPollView(detail.poll, detail.votes, forEdit ? [] : detail.comments);
   }
 
   const row = data as unknown as PollRow;
-  if (metadataOnly) return toPollView(row, [], []);
+  const votes = supabase.from("votes").select("id,poll_id,voter_id,ranking,created_at").eq("poll_id", row.id);
+  if (forEdit) {
+    const { data, error } = await votes;
+    if (error) throw error;
+    return toPollView(row, data ?? [], []);
+  }
 
   const participant = readParticipant();
   const [votesResult, commentsResult, ownResult] = await Promise.all([
-    supabase.from("votes").select("id,poll_id,voter_id,ranking,created_at").eq("poll_id", row.id),
-    supabase.from("poll_comments").select("id,poll_id,voter_id,nickname,avatar,body,option_id,created_at,hidden").eq("poll_id", row.id),
+    votes,
+    readWithOptionalColumns(COMMENT_SELECT, ["hidden"],
+      columns => supabase.from("poll_comments").select(columns).eq("poll_id", row.id)),
     participant
       ? supabase.rpc("own_comments", { p_voter_id: participant.id, p_token: "" }).eq("poll_id", row.id)
       : Promise.resolve({ data: [], error: null }),

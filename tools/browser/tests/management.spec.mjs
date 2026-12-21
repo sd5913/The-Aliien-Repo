@@ -62,10 +62,19 @@ test('creating a poll persists one draft and restores its privacy and comments',
   await page.goto('/create');
   await page.locator('#poll-title').fill('午餐');
   await page.locator('.poll-visibility-choice input').uncheck();
-  await page.locator('#create-poll-form select').last().selectOption('private');
+  const trigger = page.getByRole('button', { name: /评论可见性/ });
+  const menu = page.getByRole('group', { name: '评论可见性' });
+  await trigger.click();
+  await expect(menu.getByRole('button', { pressed: true })).toHaveText('结束后公开');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await menu.getByRole('button', { name: '仅发起者和评论本人可见' }).click();
+  await expect(menu).toBeHidden();
   await expect.poll(() => state.draft?.content?.commentMode).toBe('private');
   await page.reload();
   await expect(page.locator('#poll-title')).toHaveValue('午餐');
+  await expect(trigger).toContainText('仅发起者和评论本人可见');
   await expect(page.locator('.poll-visibility-choice input')).not.toBeChecked();
   await page.getByRole('button', { name: '清空草稿' }).click();
   await page.locator('.modal-actions .danger-button').click();
@@ -149,4 +158,23 @@ test('deleted link displays a tombstone and stops polling', async ({page}) => {
   const reads = state.requests.length;
   await page.clock.fastForward(31000);
   expect(state.requests.length).toBe(reads);
+});
+
+test('poll details and comments load before the v1.6 columns are deployed', async ({ page }) => {
+  const state = await mockApp(page, { closed: true });
+  state.comments = [{ id: 'legacy', poll_id: pollId, voter_id: 'someone', body: '原有评论',
+    nickname: '测试用户', avatar: '🦊', created_at: new Date().toISOString() }];
+  const missing = new Set();
+  await page.route(/\/rest\/v1\/(polls|poll_comments)\?/, route => {
+    const url = new URL(route.request().url());
+    const table = url.pathname.split('/').pop();
+    const field = table === 'polls' ? 'comment_mode' : 'hidden';
+    if (!url.searchParams.get('select')?.split(',').includes(field)) return route.fallback();
+    missing.add(field);
+    return route.fulfill({ status: 400, json: { code: '42703', message: `column ${table}.${field} does not exist` } });
+  });
+  await page.goto(`/poll/${pollId}/results`);
+  await expect(page.getByText('浏览器测试投票').first()).toBeVisible();
+  await expect(page.getByText('原有评论')).toBeVisible();
+  expect(missing).toEqual(new Set(['comment_mode', 'hidden']));
 });

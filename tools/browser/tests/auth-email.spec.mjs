@@ -53,7 +53,12 @@ test('resending and changing email retain the spam reminder and validate the new
   await resend.click();
   await expect.poll(() => requests.length).toBe(2);
   await expect(page.getByRole('status')).toContainText('垃圾邮件文件夹');
-  await page.getByRole('button', { name: '更换邮箱' }).click();
+  await expect(page.getByRole('button', { name: '更换邮箱' })).toHaveCount(0);
+  await page.locator('#auth-email-code').fill('123');
+  await page.locator('#auth-email').fill('friend@invalid');
+  await expect(page.locator('#auth-email-code')).toHaveCount(0);
+  await page.locator('#auth-email').fill('friend@example.com');
+  await expect(page.locator('.auth-submit')).toBeDisabled();
   await page.locator('#auth-email').fill('friend@invalid');
   await page.locator('.auth-submit').click();
   await expect(page.getByRole('alert')).toContainText('有效的邮箱地址');
@@ -103,4 +108,17 @@ test('six digits automatically submit once and resend has a cooldown', async ({ 
   await page.locator('#auth-email-code').fill('123456');
   await expect(page.locator('#auth-email-code')).toHaveValue('');
   expect(checks).toBe(1);
+});
+
+test('an explicit unknown recipient response asks the user to correct the email', async ({ page }) => {
+  await setup(page);
+  await page.route('**/auth/v1/otp**', route => route.fulfill({ status: 500, json: {
+    code: 'unexpected_failure', msg: '550 5.1.1 Recipient address rejected: User unknown',
+  } }));
+  const email = page.locator('#auth-email');
+  await email.fill('missing@example.com');
+  await page.locator('.auth-submit').click();
+  await expect(page.locator('#auth-email-error')).toContainText('邮件服务找不到这个邮箱');
+  await expect(page.locator('#auth-email-code')).toHaveCount(0);
+  await expect(email).toHaveValue('missing@example.com');
 });

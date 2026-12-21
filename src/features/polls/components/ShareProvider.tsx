@@ -121,7 +121,7 @@ function ShareDialog({
           )}
         </div>
         {isIosApp ? <div className="share-dialog-actions share-dialog-actions-ios">
-          <button type="button" disabled={!image || busy} onClick={() => {
+          <button type="button" className="button-soft" disabled={!image || busy} onClick={() => {
             if (image) void saveOnIos(image);
           }}>{t("share.saveToPhotos")}</button>
         </div> : <div className="share-dialog-actions">

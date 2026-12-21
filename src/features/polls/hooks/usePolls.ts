@@ -38,7 +38,7 @@ type PollQuery =
   | { square: true }
   | { owned: true; ownedFilter?: "active" | "ended" }
   | { voted: true; votedFilter?: "active" | "ended" }
-  | { pollId: string | null; metadataOnly?: boolean };
+  | { pollId: string | null; forEdit?: boolean };
 
 export function usePolls(query: PollQuery) {
   const recent = "recent" in query;
@@ -48,7 +48,7 @@ export function usePolls(query: PollQuery) {
   const voted = "voted" in query;
   const votedFilter = "voted" in query ? query.votedFilter : undefined;
   const pollId = "pollId" in query ? query.pollId : null;
-  const metadataOnly = "pollId" in query && query.metadataOnly === true;
+  const forEdit = "pollId" in query && query.forEdit === true;
   const [polls, setPolls] = useState<Poll[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -97,7 +97,7 @@ export function usePolls(query: PollQuery) {
         data = squarePage.polls; nextHasMore = squarePage.hasMore;
       }
       if (pollId) {
-        const poll = await fetchPoll(pollId, metadataOnly);
+        const poll = await fetchPoll(pollId, forEdit);
         data = poll ? [poll] : [];
         nextHasMore = false;
       }
@@ -120,7 +120,7 @@ export function usePolls(query: PollQuery) {
       if (recentRefreshSequence.current === sequence) recentRefreshSequence.current = null;
       if (mounted.current && sequence === requestSequence.current) setLoading(false);
     }
-  }, [accountId, recent, square, owned, ownedFilter, voted, votedFilter, participant, pollId, metadataOnly]);
+  }, [accountId, recent, square, owned, ownedFilter, voted, votedFilter, participant, pollId, forEdit]);
 
   const loadMore = useCallback(async () => {
     if (!hasMore || loadingMoreRef.current || loading || recentRefreshSequence.current !== null) return;

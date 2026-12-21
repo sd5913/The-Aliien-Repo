@@ -3,6 +3,7 @@ import { useLocale } from "../../../i18n/LocaleProvider";
 import type { MessageKey } from "../../../i18n/catalog";
 import { type CreateDraft, restoreDraftDeadline } from "../utils/drafts";
 import { useCreationDraft } from "../hooks/useCreationDraft";
+import { ChoiceDropdown } from "../../../components/ui/ChoiceDropdown";
 import { Modal } from "../../../components/ui/Modal";
 import { OptionImageInput } from "../components/OptionImageInput";
 import { DeadlineField } from "../components/DeadlineField";
@@ -41,7 +42,7 @@ function PollForm() {
   const [newPollId, setNewPollId] = useState<string>(() => crypto.randomUUID());
   const [uploadCount, setUploadCount] = useState(0);
   const [saving, setSaving] = useState(false);
-  const { polls, loading, error: pollsError, savePoll } = usePolls({ pollId: editingId });
+  const { polls, loading, error: pollsError, savePoll } = usePolls({ pollId: editingId, forEdit: true });
   const { user } = useAccount();
   const [draftNotice, setDraftNotice] = useState<MessageKey | "">("");
   const dismissRestoredDraft = useCallback(() => {
@@ -286,11 +287,11 @@ function PollForm() {
                 />
               </div>
               {editingId && index > 0 && (
-                <button type="button" className="button-soft" aria-label={t("poll.moveUp")} onClick={() => {
+                <button type="button" className="move-option-button" aria-label={t("poll.moveUp")} onClick={() => {
                   const reordered = [...options];
                   [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]];
                   setOptions(reordered);
-                }}>↑</button>
+                }}><AppIcon name="chevronUp" size={18} inheritColor /></button>
               )}
               {options.length > 2 && (
                 <button
@@ -304,7 +305,7 @@ function PollForm() {
                     )
                   }
                 >
-                  ×
+                  <AppIcon name="bin" size={17} inheritColor />
                 </button>
               )}
             </div>
@@ -324,26 +325,36 @@ function PollForm() {
           </button>
         )}
         {editingId && !!editingPoll?.votes.length && <small>{t("poll.lockedOption")}</small>}
-        {!editingId && <label className="field-label">
-          {t("poll.mode")}
-          <select className="text-input" value={commentMode} onChange={event => setCommentMode(event.target.value as typeof commentMode)}>
-            {(["afterClose", "afterVote", "private", "off"] as const).map(mode =>
-              <option key={mode} value={mode}>{t(`poll.${mode}`)}</option>)}
-          </select>
-        </label>}
-        <DeadlineField value={deadline} onChange={(value) => { setDeadline(value); setError(""); }} />
-        <label className="poll-visibility-choice">
-          <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
-          <span>{t("poll.public")}</span>
-          <small>{t("poll.publicHelp")}</small>
-        </label>
+        <div className="poll-settings">
+          <DeadlineField value={deadline} onChange={(value) => { setDeadline(value); setError(""); }} />
+          <label className="poll-setting poll-visibility-choice">
+            <span>{t("poll.public")}</span>
+            <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
+            <small>{t("poll.publicHelp")}</small>
+          </label>
+          {!editingId && <>
+            <ChoiceDropdown
+              showLabel
+              label={t("poll.mode")}
+              value={commentMode}
+              display={t(`poll.${commentMode}`)}
+              options={(["afterClose", "afterVote", "private", "off"] as const).map(value => ({
+                value, label: t(`poll.${value}`),
+              }))}
+              onChange={setCommentMode}
+            />
+            <button className="poll-setting clear-draft" type="button" disabled={saving || uploadCount > 0} onClick={() => setDiscarding(true)}>
+              {t("poll.clearDraft")}
+              <AppIcon name="bin" size={19} inheritColor />
+            </button>
+          </>}
+        </div>
         {error && (
           <p className="form-error" role="alert">
             {t(error)}
           </p>
         )}
       </form>
-      {!editingId && <button className="button-soft" type="button" disabled={saving || uploadCount > 0} onClick={() => setDiscarding(true)}>{t("poll.clearDraft")}</button>}
       {(discarding || blocker.state === "blocked") && <Modal title={t(discarding ? "poll.clearDraft" : "poll.edit")}
         onClose={() => { setDiscarding(false); blocker.reset?.(); }} actions={<>
           <button type="button" className="button-soft" onClick={() => { setDiscarding(false); blocker.reset?.(); }}>{t("common.cancel")}</button>

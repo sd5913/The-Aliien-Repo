@@ -20,6 +20,7 @@ const validPassword = (value: string) => /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,32
 
 function getAuthErrorKey(message: string, mode: AuthMode): MessageKey {
   const normalized = message.toLowerCase();
+  if (/\b550[ -]+5\.1\.1\b|\brecipient address rejected: user unknown\b/.test(normalized)) return "auth.emailUndeliverable";
   if (normalized.includes("email rate limit") || normalized.includes("rate limit")) return "auth.rateLimit";
   if (normalized.includes("email not authorized")) return "auth.emailUnauthorized";
   if (normalized.includes("email") && /invalid|not valid|format/.test(normalized)) return "auth.emailInvalid";
@@ -38,7 +39,8 @@ export function AuthPage() {
   const returnTo = accountReturnTo(searchParams.get("returnTo"));
   const { user, loading: accountLoading } = useAccount();
   const [email, setEmail] = useState("");
-  const [resendAt, setResendAt] = useState(0);
+  const [resendDeadlines, setResendDeadlines] = useState<Record<string, number>>({});
+  const resendAt = resendDeadlines[email.trim().toLowerCase()] ?? 0;
   const [remaining, setRemaining] = useState(0);
   const [choosingName, setChoosingName] = useState(false);
   useEffect(() => {
@@ -91,7 +93,7 @@ export function AuthPage() {
     if (nextMode !== "reset") setRecoveryActive(false);
   };
   const requestEmailCode = async () => {
-    if (pending || (emailCodeSent && Date.now() < resendAt)) return;
+    if (pending || Date.now() < resendAt) return;
     const cleanEmail = email.trim();
     if (!cleanEmail) { setFeedback("auth.emailRequired"); return; }
     if (!isValidEmail(cleanEmail)) { setFeedback("auth.emailInvalid"); return; }
@@ -100,7 +102,7 @@ export function AuthPage() {
       const { error } = await sendEmailCode(cleanEmail, true, undefined, rememberMe);
       if (error) throw error;
       setEmailCode("");
-      setResendAt(Date.now() + 60000);
+      setResendDeadlines(current => ({ ...current, [cleanEmail.toLowerCase()]: Date.now() + 60000 }));
       setRemaining(60);
       setEmailCodeSent(true);
       setFeedback("auth.codeSent");
@@ -182,7 +184,7 @@ export function AuthPage() {
     } catch { sessionStorage.removeItem("bothpls:login-attempt"); recordFlow("login", false); setProviderError(`auth.${provider}Failed` as MessageKey); setPending(null); }
   };
   const isPasswordForm = recoveryActive;
-  const emailError = feedback === "auth.emailRequired" || feedback === "auth.emailInvalid";
+  const emailError = feedback === "auth.emailRequired" || feedback === "auth.emailInvalid" || feedback === "auth.emailUndeliverable";
   const heading = recoveryActive ? "auth.chooseNewPassword" : mode === "reset" ? "auth.resetPassword" : mode === "password" ? "auth.withPassword" : "auth.tabs";
   const intro = recoveryActive ? "auth.chooseNewPasswordIntro" : mode === "reset" ? "auth.resetPasswordIntro" : mode === "password" ? "auth.withPassword" : "auth.unified";
   const submitLabel = pending === "email" ? "auth.submitting" : recoveryActive ? "auth.updatePassword" : mode === "reset" ? "auth.sendResetLink" : mode === "password" ? "auth.login" : emailCodeSent ? "auth.verifyCode" : "auth.sendCode";
@@ -201,9 +203,17 @@ export function AuthPage() {
     <form className="auth-form" onSubmit={event => { event.preventDefault(); void submit(); }}>
       {!recoveryActive && <>
         <label className="field-label" htmlFor="auth-email">{t("common.email")}</label>
-        <input id="auth-email" className="text-input" required type="email" maxLength={254} value={email} disabled={emailCodeSent}
+        <input id="auth-email" className="text-input" required type="email" maxLength={254} value={email} disabled={pending !== null}
           aria-invalid={emailError || undefined} aria-describedby={`auth-email-hint${emailError ? " auth-email-error" : ""}`}
-          onChange={(event) => { setEmail(event.target.value); if (emailError) setFeedback(""); }}
+          onChange={(event) => {
+            const nextEmail = event.target.value;
+            setEmail(nextEmail);
+            if (nextEmail.trim().toLowerCase() !== email.trim().toLowerCase()) {
+              setEmailCode("");
+              setEmailCodeSent(false);
+              setFeedback("");
+            }
+          }}
           onInvalid={(event) => { event.preventDefault(); setFeedback(email.trim() ? "auth.emailInvalid" : "auth.emailRequired"); event.currentTarget.focus(); }}
           placeholder="name@gmail.com" autoComplete="email" />
         <p id="auth-email-hint" className="auth-email-hint">{t("auth.emailHint")}</p>
@@ -213,12 +223,12 @@ export function AuthPage() {
         const next = event.target.value.replace(/\D/g, "").slice(0, 6);
         setEmailCode(next);
         if (next.length === 6 && next !== emailCode) void submit(next);
-      }} placeholder="123456" /><button className="auth-forgot-password" type="button" disabled={pending !== null} onClick={() => { setEmailCode(""); setEmailCodeSent(false); setFeedback(""); setRemaining(0); setResendAt(0); }}>{t("auth.changeEmail")}</button><button className="auth-forgot-password" type="button" disabled={!!pending || remaining > 0} onClick={() => void requestEmailCode()}>{t("auth.resendCode")} {remaining > 0 && remaining + "s"}</button></>}
+      }} placeholder="123456" /><button className="auth-forgot-password" type="button" disabled={!!pending || remaining > 0} onClick={() => void requestEmailCode()}>{t("auth.resendCode")} {remaining > 0 && remaining + "s"}</button></>}
       {mode === "password" && <><input className="text-input" type="password" required autoComplete="current-password" aria-label={t("auth.password")} value={password} onChange={event => setPassword(event.target.value)} />
         <button type="button" className="auth-forgot-password" onClick={() => switchMode("reset")}>{t("auth.forgotPassword")}</button></>}
       {mode !== "reset" && <label className="auth-remember"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> <span>{t("auth.rememberMe")}</span></label>}
       {isPasswordForm && <><label className="field-label" htmlFor="auth-password">{t("auth.password")}</label><input id="auth-password" className="text-input" required type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} maxLength={32} placeholder={t("auth.passwordHint")} autoComplete="new-password" /><label className="field-label" htmlFor="auth-confirmation">{t("auth.confirmPassword")}</label><input id="auth-confirmation" className="text-input" required type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} minLength={8} maxLength={32} autoComplete="new-password" /></>}
-      <button className="purple-button button-full auth-submit" type="submit" disabled={pending !== null}>{t(submitLabel)}</button>
+      <button className="purple-button button-full auth-submit" type="submit" disabled={pending !== null || (mode === "login" && !recoveryActive && !emailCodeSent && resendAt > Date.now())}>{t(submitLabel)}{mode === "login" && !recoveryActive && !emailCodeSent && resendAt > Date.now() && remaining > 0 ? ` (${remaining}s)` : ""}</button>
       {mode === "reset" && !recoveryActive && <p className="auth-mode-prompt"><button type="button" disabled={pending !== null} onClick={() => switchMode("login")}>{t("auth.backToLogin")}</button></p>}
       {mode !== "reset" && <p className="auth-mode-prompt"><button type="button" disabled={!!pending} onClick={() => switchMode(mode === "password" ? "login" : "password")}>{t(mode === "password" ? "auth.withCode" : "auth.withPassword")}</button></p>}
     </form>
