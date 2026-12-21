@@ -13,7 +13,6 @@ async function setup(page, mode = 'login') {
     return route.fulfill({ json: {} });
   });
   await page.goto(`/auth?mode=${mode}`);
-  if (mode === 'register') await page.locator('#auth-nickname').fill('测试昵称');
   return requests;
 }
 
@@ -42,15 +41,24 @@ for (const mode of ['login', 'register', 'reset']) {
 }
 
 test('resending and changing email retain the spam reminder and validate the new address', async ({ page }) => {
+  await page.clock.install();
   const requests = await setup(page);
   await page.locator('#auth-email').fill('friend@example.com');
   await page.locator('.auth-submit').click();
   await expect(page.locator('#auth-email-code')).toBeVisible();
   await expect(page.locator('#auth-email-hint')).toContainText('垃圾邮件文件夹');
-  await page.getByRole('button', { name: '重新发送验证码' }).click();
+  const resend = page.getByRole('button', { name: '重新发送验证码' });
+  await expect(resend).toBeDisabled();
+  await page.clock.fastForward(61000);
+  await resend.click();
   await expect.poll(() => requests.length).toBe(2);
   await expect(page.getByRole('status')).toContainText('垃圾邮件文件夹');
-  await page.getByRole('button', { name: '更换邮箱' }).click();
+  await expect(page.getByRole('button', { name: '更换邮箱' })).toHaveCount(0);
+  await page.locator('#auth-email-code').fill('123');
+  await page.locator('#auth-email').fill('friend@invalid');
+  await expect(page.locator('#auth-email-code')).toHaveCount(0);
+  await page.locator('#auth-email').fill('friend@example.com');
+  await expect(page.locator('.auth-submit')).toBeDisabled();
   await page.locator('#auth-email').fill('friend@invalid');
   await page.locator('.auth-submit').click();
   await expect(page.getByRole('alert')).toContainText('有效的邮箱地址');
@@ -85,3 +93,32 @@ for (const [locale, reminder, invalid] of [
     await page.screenshot({ path: testInfo.outputPath('auth-email-hints.png') });
   });
 }
+
+test('six digits automatically submit once and resend has a cooldown', async ({ page }) => {
+  const requests = await setup(page);
+  let checks = 0;
+  await page.route('**/auth/v1/verify**', route => {
+    checks++;
+    return route.fulfill({ status: 403, json: { message: 'Invalid OTP' } });
+  });
+  await page.locator('#auth-email').fill('reader@example.com');
+  await page.locator('.auth-submit').click();
+  await expect(page.locator('button').filter({ hasText: '重新发送验证码' })).toBeDisabled();
+  expect(requests[0].create_user).toBe(true);
+  await page.locator('#auth-email-code').fill('123456');
+  await expect(page.locator('#auth-email-code')).toHaveValue('');
+  expect(checks).toBe(1);
+});
+
+test('an explicit unknown recipient response asks the user to correct the email', async ({ page }) => {
+  await setup(page);
+  await page.route('**/auth/v1/otp**', route => route.fulfill({ status: 500, json: {
+    code: 'unexpected_failure', msg: '550 5.1.1 Recipient address rejected: User unknown',
+  } }));
+  const email = page.locator('#auth-email');
+  await email.fill('missing@example.com');
+  await page.locator('.auth-submit').click();
+  await expect(page.locator('#auth-email-error')).toContainText('邮件服务找不到这个邮箱');
+  await expect(page.locator('#auth-email-code')).toHaveCount(0);
+  await expect(email).toHaveValue('missing@example.com');
+});

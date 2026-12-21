@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "version:sync": "node tools/sync-version.mjs",
+    "version:check": "node tools/sync-version.mjs --check",
     "build": "tsc -b && vite build",
     "ios:sync": "npm run build -- --mode ios && cap sync ios",
     "preview": "vite preview"

@@ -24,17 +24,9 @@ export function resolveOptionColors(options: PollOption[]): PollOption[] {
   });
 }
 
-export function makeOption(existing: PollOption[], source?: PollOption): PollOption {
+export function makeOption(existing: PollOption[]): PollOption {
   const used = new Set(existing.map(option => option.colorIndex));
   let id = crypto.randomUUID();
   while (used.has(colorFromId(id))) id = crypto.randomUUID();
-  return { ...source, id, name: source?.name ?? "", colorIndex: colorFromId(id) };
-}
-
-export function freshOptions(source: PollOption[]): PollOption[] {
-  const options: PollOption[] = [];
-  for (const option of source) {
-    options.push(makeOption(options, option));
-  }
-  return options;
+  return { id, name: "", colorIndex: colorFromId(id) };
 }

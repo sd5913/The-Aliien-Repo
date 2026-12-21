@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: npm run version:check
       - run: npm ci
       # PR builds need no real backend access or repository secrets, including on forks.
       - run: npm run build
@@ -83,6 +84,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: npm run version:check
       - run: npm ci
       - run: npm run build
         env:

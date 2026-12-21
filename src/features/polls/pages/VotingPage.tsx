@@ -1,3 +1,4 @@
+import { recordFlow } from "../../../lib/flowMetrics";
 import { usePollTranslation } from "../hooks/usePollTranslation";
 import { PollTranslationControl } from "../components/PollTranslationControl";
 import { useLocale } from "../../../i18n/LocaleProvider";
@@ -95,7 +96,7 @@ function PollVotingForm({ id }: { id: string }) {
   }, [hydratedKey, draftKey, activeId, selectedId, comment]);
 
   if (accountLoading || loading) return <PageShell backTo="/" showNavigation={false} loading><LoadingState /></PageShell>;
-  if (error) return <PageShell backTo={returnTo} showNavigation={false}><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;
+  if (error) return <PageShell backTo={returnTo} showNavigation={false}><p className="settings-feedback" role="alert">{t(error.message === "POLL_DELETED" ? "poll.deleted" : "poll.loadFailed")}</p></PageShell>;
   if (!poll) return <PageShell backTo={returnTo} showNavigation={false}><div className="empty-state"><h2>{t("poll.missing")}</h2><p>{t("poll.missingDetails")}</p><Link className="purple-button" to="/">{t("common.home")}</Link></div></PageShell>;
 
   if (!open && !(location.state?.editVote && (existingComment || saving))) return <Navigate replace to={pollPath(poll.id, "results", returnTo)} />;
@@ -107,7 +108,7 @@ function PollVotingForm({ id }: { id: string }) {
   const selectedIndex = poll.options.findIndex((option) => option.id === selectedId);
   const selectedOption = selectedIndex >= 0 ? poll.options[selectedIndex] : undefined;
   const activeOptionSelected = Boolean(activeOption && selectedId === activeOption.id);
-  const commentLocked = !open || Boolean(existingComment && existingComment.id !== editingCommentId);
+  const commentLocked = poll.commentMode === "off" || !open || Boolean(existingComment && existingComment.id !== editingCommentId);
   const submittedComment = (commentLocked ? existingComment?.text ?? "" : comment).trim();
   const resultsPath = pollPath(poll.id, "results", returnTo);
   const selectionColor = optionColor(selectedOption ?? activeOption, selectedOption ? selectedIndex : activeIndex);
@@ -143,9 +144,11 @@ function PollVotingForm({ id }: { id: string }) {
         if (submittedComment) comments.push({ id: crypto.randomUUID(), voter, text: submittedComment, createdAt: now, optionId: selectedId });
         return { ...current, votes: [...current.votes.filter((item) => item.voter.id !== voter.id), vote], comments };
       });
+      if (!commentOnly) recordFlow("vote", true);
       clearDraft(draftKey);
       navigate(resultsPath, { state: commentOnly ? { commentFeedback: "comment.updated" } : { voteSubmitted: true } });
     } catch (error) {
+      if (!commentOnly) recordFlow("vote", false);
       console.error("Could not save vote.", error);
       if (isPollClosedError(error)) {
         setToast(commentOnly ? "comment.editClosed" : "vote.closed");

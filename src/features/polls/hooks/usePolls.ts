@@ -38,7 +38,7 @@ type PollQuery =
   | { square: true }
   | { owned: true; ownedFilter?: "active" | "ended" }
   | { voted: true; votedFilter?: "active" | "ended" }
-  | { pollId: string | null; metadataOnly?: boolean };
+  | { pollId: string | null; forEdit?: boolean };
 
 export function usePolls(query: PollQuery) {
   const recent = "recent" in query;
@@ -48,7 +48,7 @@ export function usePolls(query: PollQuery) {
   const voted = "voted" in query;
   const votedFilter = "voted" in query ? query.votedFilter : undefined;
   const pollId = "pollId" in query ? query.pollId : null;
-  const metadataOnly = "pollId" in query && query.metadataOnly === true;
+  const forEdit = "pollId" in query && query.forEdit === true;
   const [polls, setPolls] = useState<Poll[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -67,6 +67,7 @@ export function usePolls(query: PollQuery) {
   const loadingMoreRef = useRef(false);
   const loadedCount = useRef(0);
   const recentPagesLoaded = useRef(0);
+  const deleted = useRef(false);
   const recentRefreshSequence = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
@@ -96,7 +97,7 @@ export function usePolls(query: PollQuery) {
         data = squarePage.polls; nextHasMore = squarePage.hasMore;
       }
       if (pollId) {
-        const poll = await fetchPoll(pollId, metadataOnly);
+        const poll = await fetchPoll(pollId, forEdit);
         data = poll ? [poll] : [];
         nextHasMore = false;
       }
@@ -105,13 +106,21 @@ export function usePolls(query: PollQuery) {
       pollsRef.current = data; loadedCount.current = data.length; setPolls(data); setHasMore(nextHasMore); setError(null); setSyncError(false); initialized.current = true;
     } catch (cause) {
       if (!mounted.current || sequence !== requestSequence.current) return;
+      if (cause instanceof Error && cause.message === "POLL_DELETED") {
+        deleted.current = true;
+        setError(cause);
+        pollsRef.current = [];
+        setPolls([]);
+        initialized.current = true;
+        return;
+      }
       if (!initialized.current) setError(cause instanceof Error ? cause : new Error(String(cause)));
       else setSyncError(true);
     } finally {
       if (recentRefreshSequence.current === sequence) recentRefreshSequence.current = null;
       if (mounted.current && sequence === requestSequence.current) setLoading(false);
     }
-  }, [accountId, recent, square, owned, ownedFilter, voted, votedFilter, participant, pollId, metadataOnly]);
+  }, [accountId, recent, square, owned, ownedFilter, voted, votedFilter, participant, pollId, forEdit]);
 
   const loadMore = useCallback(async () => {
     if (!hasMore || loadingMoreRef.current || loading || recentRefreshSequence.current !== null) return;
@@ -143,28 +152,39 @@ export function usePolls(query: PollQuery) {
   }, [owned, square, recent, user?.id, participant, hasMore, loading, ownedFilter]);
 
   useEffect(() => {
+    deleted.current = false;
     mounted.current = true; initialized.current = false; setLoading(true);
     pollsRef.current = []; loadedCount.current = 0; recentPagesLoaded.current = 0; setPolls([]); setHasMore(false);
     void refresh();
-    const check = () => { if (!document.hidden && navigator.onLine) void refresh(); };
-    const timer = pollId ? window.setInterval(check, 10000) : undefined;
+    const check = () => { if (!deleted.current && !document.hidden && navigator.onLine) void refresh(); };
+
     window.addEventListener("focus", check); window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     return () => {
-      mounted.current = false; ++requestSequence.current; if (timer !== undefined) window.clearInterval(timer);
+      mounted.current = false; ++requestSequence.current;
       window.removeEventListener("focus", check); window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, [refresh, pollId]);
 
+  const activeDetail = pollId && polls.find(p => p.id === pollId);
+  const polling = Boolean(activeDetail && isPollOpen(activeDetail));
   useEffect(() => {
-    const deadlines = polls.map((poll) => poll.endsAt ? Date.parse(poll.endsAt) - Date.now() : -1).filter((delay) => delay > 0);
+    if (!polling) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) void refresh();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [polling, refresh]);
+
+  useEffect(() => {
+    const deadlines = polls.filter(p => p.status === "open").map((poll) => poll.endsAt ? Date.parse(poll.endsAt) - Date.now() : -1).filter((delay) => delay > 0);
     if (!deadlines.length) return;
     const timer = window.setTimeout(() => { setPolls([...pollsRef.current]); void refresh(); }, Math.min(...deadlines, 2147483000) + 50);
     return () => window.clearTimeout(timer);
   }, [polls, refresh]);
 
-  const savePoll = useCallback(async (poll: Poll) => {
+  const savePoll = useCallback(async (poll: Poll, revision?: string) => {
     version.current++;
     const existing = pollsRef.current.find((item) => item.id === poll.id);
     const exists = Boolean(existing);
@@ -173,7 +193,8 @@ export function usePolls(query: PollQuery) {
     if (exists) {
       await updatePollMeta(poll);
     } else {
-      await createPoll(poll);
+      if (!revision) throw new Error("STALE_DRAFT");
+      await createPoll(poll, revision);
     }
     const next = [poll, ...pollsRef.current.filter((item) => item.id !== poll.id)];
     version.current++;
@@ -187,7 +208,7 @@ export function usePolls(query: PollQuery) {
       const current = pollsRef.current.find((poll) => poll.id === pollId);
       if (!current) throw new Error(`Poll "${pollId}" was not found.`);
       const updated = update(current);
-      if (metaChanged(current, updated) || updated.commentsPublic !== current.commentsPublic) {
+      if (metaChanged(current, updated) || updated.commentMode !== current.commentMode) {
         const accountId = await requireAccountId();
         if (!isPollOwner(current, accountId) || !isPollOwner(updated, accountId)) throw new Error("只有发起者可以管理投票。");
       }

@@ -25,11 +25,11 @@ test('mobile web settings omit the iOS permission, notification and feedback ent
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(chevron).not.toHaveCSS('mask-image', collapsedChevron);
-  await expect(options.getByRole('button')).toHaveText(['中文（简体）', 'English', '한국어']);
-  await expect(options.getByRole('button', { name: '中文（简体）' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(options.getByRole('button')).toHaveText(['跟随浏览器语言', '中文（简体）', 'English', '한국어']);
+  await expect(options.getByRole('button', { name: '跟随浏览器语言' })).toHaveAttribute('aria-pressed', 'true');
   const markerCenters = await options.locator('.settings-language-indicator').evaluateAll(markers =>
     markers.map(marker => getComputedStyle(marker, '::after').content));
-  expect(markerCenters).toEqual(['""', 'none', 'none']);
+  expect(markerCenters).toEqual(['""', 'none', 'none', 'none']);
   await page.screenshot({ path: testInfo.outputPath('settings-language-open.png'), fullPage: true });
 
   await options.getByRole('button', { name: 'English' }).focus();
@@ -63,7 +63,7 @@ test('the iOS settings preview keeps its language and back navigation working', 
   await expect(page.getByText('退出登录')).toBeInViewport();
   const log = page.getByRole('button', { name: '更新日志' });
   await expect(log).toBeVisible();
-  await expect(page.locator('.app-shell .app-icon')).toHaveCount(7);
+  await expect(page.getByRole('link', { name: '账号与安全' }).locator('.app-icon')).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath('settings-preview.png') });
   await log.click();

@@ -5,8 +5,9 @@ export const optionB = '30000000-0000-4000-8000-000000000002';
 
 // Browser/API contract tests use synthetic sessions and intercept every external
 // request; they never authenticate or mutate production data.
-export async function mockApp(page, { accountId = owner, closed = false, legacyAccountReads = false, legacyRecentPolls = false, nickname = '测试账号', avatar = '' } = {}) {
+export async function mockApp(page, { accountId = owner, closed = false, legacyAccountReads = false, legacyRecentPolls = false, nickname = '测试账号', avatar = '', verifiedEmail = false } = {}) {
   let user = accountId ? { id: accountId, aud: 'authenticated', role: 'authenticated', email: 'test@example.invalid',
+    ...(verifiedEmail ? { email_confirmed_at: new Date().toISOString() } : {}),
     user_metadata: avatar ? { nickname, avatar } : { nickname }, app_metadata: {}, is_anonymous: false, created_at: '2026-01-01T00:00:00Z' } : null;
   const state = { calls: [], requests: [], polls: [{ id: pollId, title: '浏览器测试投票', description: '测试说明', owner_id: owner,
     author_name: owner, status: closed ? 'closed' : 'open', is_public: true, visibility_reviewed_at: '2026-11-20T00:00:00Z', closed_at: null, created_at: '2026-01-01T00:00:00Z',
@@ -43,6 +44,20 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
     if (url.pathname.includes('/rpc/')) {
       const name = url.pathname.split('/').at(-1), body = request.postDataJSON();
       state.calls.push({ name, body });
+      if (name === 'creation_draft') {
+        state.draft ??= { revision: 'draft-0', content: null, modified: new Date().toISOString() };
+        if (body.p_write) {
+          if (body.p_revision !== state.draft.revision) return reply({ ...state.draft, conflict: true });
+          state.draft = { revision: crypto.randomUUID(), content: body.p_content, modified: body.p_modified };
+        }
+        return reply(state.draft);
+      }
+      if (name === 'moderate_comment') {
+        const comment = state.comments.find(c => c.id === body.p_comment_id);
+        comment.hidden = body.p_hidden;
+        return reply(null);
+      }
+      if (name === 'record_flow') return reply(null);
       if (name === 'recent_polls') {
         const voted = new Map((state.votes ?? []).filter(vote => vote.voter_id === accountId).map(vote => [vote.poll_id, vote.created_at]));
         const isRecent = poll => poll.owner_id === accountId ? legacyRecentPolls : voted.has(poll.id);
@@ -62,9 +77,10 @@ export async function mockApp(page, { accountId = owner, closed = false, legacyA
       if (legacyAccountReads && ['my_voted_polls', 'get_poll_by_link'].includes(name)) {
         return reject({ code: 'PGRST202', message: `Could not find the function public.${name} in the schema cache` });
       }
-      if (name === 'save_poll') {
+      if (name === 'save_poll' || name === 'publish_draft') {
+        if (name === 'publish_draft') state.draft = { revision: crypto.randomUUID(), content: null, modified: new Date().toISOString() };
         const poll = body.p_poll;
-        state.polls = [{ ...poll, is_public: poll.isPublic ?? false, visibility_reviewed_at: new Date().toISOString(), owner_id: accountId, author_name: accountId, created_at: poll.createdAt, closed_at: poll.endsAt ?? null,
+        state.polls = [{ ...poll, comment_mode: poll.commentMode, is_public: poll.isPublic ?? false, visibility_reviewed_at: new Date().toISOString(), owner_id: accountId, author_name: accountId, created_at: poll.createdAt, closed_at: poll.endsAt ?? null,
           poll_options: poll.options.map((o,i) => ({ id: o.id, poll_id: poll.id, label: o.name, image_url: o.imageUrl, position: i })) }];
         return reply(poll.id);
       }

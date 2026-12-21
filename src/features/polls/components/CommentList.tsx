@@ -25,10 +25,11 @@ interface CommentListProps {
   currentVoterId?: string;
   isPollOwner?: boolean;
   onEdit?: (comment: PollComment, text: string) => Promise<void>;
+  onModerate?: (comment: PollComment) => void;
   onDelete?: (comment: PollComment) => void;
 }
 
-export function CommentList({ comments, options, currentVoterId, isPollOwner = false, onEdit, onDelete }: CommentListProps) {
+export function CommentList({ comments, options, currentVoterId, isPollOwner = false, onEdit, onDelete, onModerate }: CommentListProps) {
   const { t, locale } = useLocale();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -72,7 +73,7 @@ export function CommentList({ comments, options, currentVoterId, isPollOwner = f
           <article className="comment-row" key={comment.id}>
             <CommentAvatar avatar={comment.voter.avatar} nickname={comment.voter.nickname} />
             <div className="comment-copy">
-              <div className="comment-meta"><strong>{settings.showNickname ? comment.voter.nickname : t("comment.anonymous")}</strong><time>{Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale, { month: "numeric", day: "numeric" })}</time></div>
+              <div className="comment-meta"><strong>{settings.showNickname ? comment.voter.nickname : t("comment.anonymous")}</strong>{comment.hidden && <small>{t("comment.hidden")}</small>}<time>{Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale, { month: "numeric", day: "numeric" })}</time></div>
               {editing ? (
                 <div className="comment-editor">
                   <textarea disabled={saving} className="text-input textarea" value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={200} aria-label={t("comment.edit")} autoFocus />
@@ -84,6 +85,7 @@ export function CommentList({ comments, options, currentVoterId, isPollOwner = f
             {!editing && optionIndex >= 0 && <span className="comment-color-dot" style={{ background: optionColor(options[optionIndex], optionIndex) }} title={options[optionIndex].name} />}
             {!editing && (canEdit || canDelete) && <div className="comment-management-actions">
               {canEdit && <button disabled={saving} aria-label={t("comment.editBy", { name: comment.voter.nickname })} onClick={() => startEdit(comment)}><AppIcon name="edit" size={16} />{t("common.editShort")}</button>}
+              {onModerate && <button type="button" onClick={() => onModerate(comment)}>{t(comment.hidden ? "comment.restore" : "comment.hide")}</button>}
               {canDelete && <button disabled={saving} className="comment-delete-button" aria-label={t("comment.deleteBy", { name: comment.voter.nickname })} onClick={() => onDelete?.(comment)}><AppIcon name="bin" size={16} inheritColor />{t("common.delete")}</button>}
             </div>}
           </article>

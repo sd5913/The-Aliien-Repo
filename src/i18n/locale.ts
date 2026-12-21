@@ -7,17 +7,17 @@ export const languageNames = {
 export type Locale = keyof typeof languageNames;
 export type LocalePreference = Locale | "system";
 export const languages = Object.keys(languageNames) as Locale[];
-export const defaultLocale: Locale = "zh-CN";
+export const defaultLocale: Locale = "en-US";
 export const localeStorageKey = "bothpls:locale";
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(languageNames, value);
 }
 
-export function localePreference(value: string | null, isIosApp: boolean): LocalePreference {
+export function localePreference(value: string | null, _isIosApp: boolean): LocalePreference {
   if (value === "en") return "en-US";
   if (isLocale(value)) return value;
-  return isIosApp ? "system" : defaultLocale;
+  return "system";
 }
 
 export function readLocalePreference(isIosApp: boolean): LocalePreference {
@@ -48,4 +48,16 @@ declare global {
   interface Window {
     bothPlsBundleLocalization?: string;
   }
+}
+
+export function browserLocale(preferences: readonly string[]): Locale {
+  for (const tag of preferences) {
+    try {
+      const locale = new Intl.Locale(tag);
+      if (locale.language === "zh" && locale.maximize().script === "Hans") return "zh-CN";
+      if (locale.language === "en") return "en-US";
+      if (locale.language === "ko") return "ko-KR";
+    } catch { /* Skip malformed browser preferences. */ }
+  }
+  return defaultLocale;
 }

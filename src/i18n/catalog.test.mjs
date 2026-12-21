@@ -22,8 +22,8 @@ test("interpolation preserves user content literally and does not process it as 
   }
 });
 
-test("Simplified Chinese is the initial locale and only supported values are accepted", () => {
-  assert.equal(defaultLocale, "zh-CN");
+test("English is the fallback locale and only supported values are accepted", () => {
+  assert.equal(defaultLocale, "en-US");
   for (const value of ["zh-CN", "en-US", "ko-KR"]) assert.equal(isLocale(value), true);
   for (const value of ["pt-BR", "en", "fr", "", null]) assert.equal(isLocale(value), false);
 });
