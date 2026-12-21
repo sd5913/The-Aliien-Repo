@@ -25,7 +25,7 @@
 | 首页广场 | 首页默认打开广场，游客可浏览。广场只展示公开且仍在进行的投票，滚动到列表底部附近时追加下一批 | [HomePage.tsx](../src/features/home/pages/HomePage.tsx)、[polls.ts](../src/features/polls/services/polls.ts) |
 | 最近投票 | 登录后显示本人投过票的他人投票，按最近投票时间倒序，每批 10 条。手动结束、到期结束或转为非公开后仍保留参与记录，删除后移出。点击卡片进入结果页，本人发起的投票在个人中心查看 | [最近投票保留规则](RecentPolls.md)、[分页迁移](../supabase/migrations/20261202124035_recent_participated_polls_only.sql) |
 | 登录提示 | 游客的登录提示约 2 秒后出现，手动关闭后 7 天内不再显示。语言偏好与投票草稿不影响提示条件 | [HomePage.tsx](../src/features/home/pages/HomePage.tsx) |
-| 创建 | 标题、说明、2–5 个选项及可选图片、截止时间、公开开关；公开开关默认关闭；没有独立背景上传控件 | [CreatePollPage.tsx](../src/features/polls/pages/CreatePollPage.tsx) |
+| 创建 | 标题、说明、2–5 个选项及可选图片、截止时间、公开开关；公开开关默认关闭；没有独立背景上传控件。新建或复制投票时，每个选项至少要填写文字或上传图片，也可以同时提供两者。仅含空白字符的文字视为空。若任一选项既无有效文字也无图片，则禁用发布按钮并阻止表单提交。 | [CreatePollPage.tsx](../src/features/polls/pages/CreatePollPage.tsx) |
 | 管理与分享 | 所有者可编辑进行中投票、分享、结束、删除；发布后进入结果页并触发分享；结束与删除需确认 | [OwnerPollActions.tsx](../src/features/polls/components/OwnerPollActions.tsx)、[CreatePollPage.tsx](../src/features/polls/pages/CreatePollPage.tsx) |
 | 投票 | 固定单选，点选与提交分离，进行中可改票；游客触发操作先保存本地现场再引导登录 | [VotingPage.tsx](../src/features/polls/pages/VotingPage.tsx) |
 | 评论 | 后端持久化；本人可改删，发起者可删除；普通用户查看公开评论受结束状态限制，发起者可在进行中治理；本人评论可回填 | [polls.ts](../src/features/polls/services/polls.ts)、[评论管理迁移](../supabase/migrations/20261118045439_authorize_comment_management.sql) |

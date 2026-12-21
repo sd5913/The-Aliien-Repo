@@ -47,6 +47,8 @@ test.describe('deadline selection', () => {
     const state = await mockApp(page);
     await page.goto('/create');
     await page.getByLabel('投票标题').fill('跨天截止测试');
+    await page.getByLabel('选项 1 名称').fill('今天');
+    await page.getByLabel('选项 2 名称').fill('明天');
     await page.getByRole('button', { name: '截止时间 暂不设置' }).click();
     let picker = page.getByRole('dialog', { name: '截止时间' });
     await picker.getByLabel('日期', { exact: true }).fill('2026-12-02');
