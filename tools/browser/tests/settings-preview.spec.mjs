@@ -63,7 +63,7 @@ test('the iOS settings preview keeps its language and back navigation working', 
   await expect(page.getByText('退出登录')).toBeInViewport();
   const log = page.getByRole('button', { name: '更新日志' });
   await expect(log).toBeVisible();
-  await expect(page.locator('.app-shell .app-icon')).toHaveCount(7);
+  await expect(page.getByRole('link', { name: '账号与安全' }).locator('.app-icon')).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath('settings-preview.png') });
   await log.click();

@@ -131,9 +131,13 @@ test('a conflicting draft requires a decision before overwriting the other devic
 });
 
 test('settings show account security and omit the paused deletion action', async ({page}) => {
-  await mockApp(page);
+  await mockApp(page, { verifiedEmail: true });
   await page.goto('/settings/preferences');
-  await expect(page.getByText('账号与安全')).toBeVisible();
+  await expect(page.getByText('Google', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: '账号与安全' }).click();
+  await expect(page.getByRole('heading', { name: '账号与安全' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Google/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '设置新密码' })).toBeVisible();
   await expect(page.getByRole('button',{name:/注销/})).toHaveCount(0);
 });
 

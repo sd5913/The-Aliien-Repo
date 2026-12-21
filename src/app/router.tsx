@@ -5,6 +5,7 @@ import { CreatePollPage } from "../features/polls/pages/CreatePollPage";
 import { ResultsPage } from "../features/polls/pages/ResultsPage";
 import { VotingPage } from "../features/polls/pages/VotingPage";
 import { SettingsPage } from "../features/settings/pages/SettingsPage";
+import { AccountSecurityPage } from "../features/settings/pages/AccountSecurityPage";
 import { SettingsPreferencesPage } from "../features/settings/pages/SettingsPreferencesPage";
 import { UsageGuidePage } from "../features/settings/pages/UsageGuidePage";
 import { FeedbackPage } from "../features/settings/pages/FeedbackPage";
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       { path: "/settings", element: <SettingsPage /> },
       { path: "/profile", loader: () => redirect("/settings") },
       { path: "/settings/preferences", element: <SettingsPreferencesPage /> },
+      { path: "/settings/security", element: <RequireAccount><AccountSecurityPage /></RequireAccount> },
       { path: "/settings/guide", element: <UsageGuidePage /> },
       { path: "/settings/feedback", element: <FeedbackPage /> },
       { path: "/edit-profile", element: <RequireAccount><EditProfilePage /></RequireAccount> },

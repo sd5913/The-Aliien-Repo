@@ -3,6 +3,7 @@ export default {
   "auth.skip": "Skip",
   "auth.withPassword": "Use password",
   "auth.withCode": "Use email code",
+  "auth.linkedAccounts": "Linked accounts",
   "auth.link": "Link",
   "auth.unlink": "Unlink",
   "auth.last": "Keep at least one working sign-in method.",

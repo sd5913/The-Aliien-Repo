@@ -3,6 +3,7 @@ export default {
   "auth.skip": "跳过",
   "auth.withPassword": "使用密码登录",
   "auth.withCode": "使用验证码登录",
+  "auth.linkedAccounts": "第三方账号",
   "auth.link": "绑定",
   "auth.unlink": "解绑",
   "auth.last": "请至少保留一种可用的登录方式。",

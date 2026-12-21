@@ -768,6 +768,7 @@ h1, h2, h3 { color: var(--deep-purple); }
 .profile-form .field-label { margin-bottom: 8px; font-size: var(--type-body); }
 .profile-form .field-label .optional { font-size: 11px; }
 .profile-form .purple-button { min-height: 48px; margin-top: 2px; font-size: var(--type-h4); }
+.account-password-submit { display: grid; place-items: center; text-align: center; }
 .settings-helper { margin: 7px 0 8px; color: #a085bd; font-size: var(--type-caption); font-weight: 500; line-height: 1.5; }
 .setting-toggle-row { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #f1e8f8; }
 .setting-toggle-copy { display: flex; flex-direction: column; gap: 4px; }
@@ -1092,3 +1093,18 @@ h1, h2, h3 { color: var(--deep-purple); }
   border-radius: 8px;
   line-height: 16px;
 }
+
+.account-provider-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 48px; padding: 8px 13px; margin-bottom: 8px;
+  border: 1px solid #e9dcf5; border-radius: 14px; background: #fffC;
+  color: var(--deep-purple); font-size: var(--type-body); text-align: start; cursor: pointer;
+}
+.account-provider-row:last-child { margin-bottom: 0; }
+.account-provider-action { color: var(--ink); font-size: var(--type-label); font-weight: 700; }
+.account-provider-row:disabled, .account-remove-password:disabled { opacity: .45; cursor: not-allowed; }
+.account-remove-password {
+  display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 0;
+  background: transparent; color: #c31e36; font-size: var(--type-label); cursor: pointer;
+}
+.account-security-dialog .account-security-fields { text-align: start; }

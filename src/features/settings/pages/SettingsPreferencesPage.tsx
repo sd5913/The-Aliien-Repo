@@ -9,7 +9,6 @@ import { PageShell } from "../../../components/layout/PageShell";
 import { signOut } from "../../auth/services/auth";
 import { useUserSettings } from "../hooks/useUserSettings";
 import { Modal } from "../../../components/ui/Modal";
-import { AccountSecurity } from "../components/AccountSecurity";
 import { AppIcon } from "../../../components/ui/AppIcon";
 import { nativeApp } from "../../../lib/nativeApp";
 import { isIosApp } from "../../../lib/platform";
@@ -148,9 +147,13 @@ export function SettingsPreferencesPage() {
                 <span className="settings-row-label">{t("settings.profile")}</span>
                 <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
               </button>
+              <Link className="settings-row" to="/settings/security">
+                <span className="settings-row-label">{t("auth.security")}</span>
+                <span className="settings-chevron"><AppIcon name="chevronRight" size={18} inheritColor /></span>
+              </Link>
             </div>
           )}
-          {user ? <AccountSecurity key={user.id} user={user} /> :
+          {!user &&
             <Link className="settings-row" to="/auth?returnTo=%2Fsettings%2Fpreferences">{t("auth.loginRegister")}</Link>}
         </section>
 

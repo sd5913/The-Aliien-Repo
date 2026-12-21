@@ -3,6 +3,7 @@ export default {
   "auth.skip": "건너뛰기",
   "auth.withPassword": "비밀번호로 로그인",
   "auth.withCode": "인증번호로 로그인",
+  "auth.linkedAccounts": "연결된 계정",
   "auth.link": "연결",
   "auth.unlink": "연결 해제",
   "auth.last": "최소 한 가지 로그인 방법을 유지하세요.",

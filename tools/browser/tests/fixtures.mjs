@@ -5,8 +5,9 @@ export const optionB = '30000000-0000-4000-8000-000000000002';
 
 // Browser/API contract tests use synthetic sessions and intercept every external
 // request; they never authenticate or mutate production data.
-export async function mockApp(page, { accountId = owner, closed = false, legacyAccountReads = false, legacyRecentPolls = false, nickname = '测试账号', avatar = '' } = {}) {
+export async function mockApp(page, { accountId = owner, closed = false, legacyAccountReads = false, legacyRecentPolls = false, nickname = '测试账号', avatar = '', verifiedEmail = false } = {}) {
   let user = accountId ? { id: accountId, aud: 'authenticated', role: 'authenticated', email: 'test@example.invalid',
+    ...(verifiedEmail ? { email_confirmed_at: new Date().toISOString() } : {}),
     user_metadata: avatar ? { nickname, avatar } : { nickname }, app_metadata: {}, is_anonymous: false, created_at: '2026-01-01T00:00:00Z' } : null;
   const state = { calls: [], requests: [], polls: [{ id: pollId, title: '浏览器测试投票', description: '测试说明', owner_id: owner,
     author_name: owner, status: closed ? 'closed' : 'open', is_public: true, visibility_reviewed_at: '2026-11-20T00:00:00Z', closed_at: null, created_at: '2026-01-01T00:00:00Z',
