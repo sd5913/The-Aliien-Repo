@@ -9,15 +9,13 @@ import { PageShell } from "../../../components/layout/PageShell";
 import { signOut } from "../../auth/services/auth";
 import { useUserSettings } from "../hooks/useUserSettings";
 import { Modal } from "../../../components/ui/Modal";
-import { signInWithApple, signInWithGitHub, signInWithGoogle } from "../../auth/services/auth";
-import { supabase } from "../../../lib/supabase/client";
+import { AccountSecurity } from "../components/AccountSecurity";
 import { AppIcon } from "../../../components/ui/AppIcon";
 import { nativeApp } from "../../../lib/nativeApp";
 import { isIosApp } from "../../../lib/platform";
 import { readLocalJson, writeLocalJson } from "../../../lib/storage/localStorage";
 import packageJson from "../../../../package.json";
 import type { Locale } from "../../../i18n/locale";
-import { profileDraftFromUser } from "../utils/profile";
 
 interface ChangelogEntry {
   version: string;
@@ -36,46 +34,17 @@ function isChangelogEntries(value: unknown): value is ChangelogEntry[] {
   });
 }
 
-type ProviderId = "google" | "github" | "apple";
 
 const NOTIFICATIONS_ENABLED_KEY = "bothpls:notifications-enabled:v1";
 
-const BINDING_PROVIDERS: { id: ProviderId; label: string }[] = [
-  { id: "google", label: "Google" },
-  { id: "github", label: "GitHub" },
-  { id: "apple", label: "Apple" },
-];
-
-function ProviderRow({ service, status, bound = false, action, onAction }: {
-  service: string;
-  status: string;
-  bound?: boolean;
-  action?: string;
-  onAction?: () => void;
-}) {
-  const content = (
-    <>
-      <span className="settings-row-label">{service}</span>
-      <span className={`settings-pill${bound ? " is-bound" : ""}`}>{status}</span>
-    </>
-  );
-  if (action && onAction) {
-    return <button className="settings-row settings-provider-row" type="button" aria-label={`${action} · ${service}`} onClick={onAction}>{content}</button>;
-  }
-  return <div className="settings-row settings-provider-row">{content}</div>;
-}
-
 export function SettingsPreferencesPage() {
   const { t, locale } = useLocale();
-  const { settings, error } = useUserSettings();
+  const { error } = useUserSettings();
   const navigate = useNavigate();
   const { user } = useAccount();
   const [feedback, setFeedback] = useState<MessageKey | "">("");
   const [loggingOut, setLoggingOut] = useState(false);
-  const [nickname, setNickname] = useState("");
-  const [deleteName, setDeleteName] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [version, setVersion] = useState(packageJson.version);
   const [nativeVersion, setNativeVersion] = useState("");
@@ -84,9 +53,6 @@ export function SettingsPreferencesPage() {
     readLocalJson(NOTIFICATIONS_ENABLED_KEY, true, (value): value is boolean => typeof value === "boolean"));
   const [updatingNotifications, setUpdatingNotifications] = useState(false);
 
-  useEffect(() => {
-    if (user) setNickname(profileDraftFromUser(user).nickname || settings.nickname);
-  }, [user, settings.nickname]);
 
   useEffect(() => {
     let active = true;
@@ -121,14 +87,6 @@ export function SettingsPreferencesPage() {
     return () => { active = false; };
   }, []);
 
-  const identities = user?.identities?.map((identity) => identity.provider) ?? [];
-
-  const bindingStatus = (provider: ProviderId) => {
-    if (!user) return t("settings.binding.signedOut");
-    return identities.includes(provider) ? t("settings.binding.current") : t("settings.binding.notBound");
-  };
-  const bindingAction = user ? undefined : t("settings.binding.login");
-
   const clearLocalData = () => {
     Object.keys(window.localStorage).filter((key) => key.startsWith("bothpls:")).forEach((key) => window.localStorage.removeItem(key));
     clearParticipant();
@@ -162,23 +120,6 @@ export function SettingsPreferencesPage() {
     }
   };
 
-  const deleteAccount = async () => {
-    if (!user || deleteName.trim() !== nickname.trim()) {
-      setFeedback("settings.nicknameMismatch");
-      return;
-    }
-    try {
-      const { error: deleteError } = await supabase.rpc("delete_account");
-      if (deleteError) throw deleteError;
-      await signOut();
-      setConfirmDelete(false);
-      navigate("/", { replace: true });
-    } catch (error) {
-      console.error("BothPls: could not delete account.", error);
-      setFeedback("settings.deleteFailed");
-    }
-  };
-
   const handleSignOut = async () => {
     setFeedback("");
     setLoggingOut(true);
@@ -197,17 +138,6 @@ export function SettingsPreferencesPage() {
     }
   };
 
-  const bind = async (provider: ProviderId) => {
-    setFeedback("");
-    const returnTo = "/settings/preferences";
-    const result = provider === "google"
-      ? await signInWithGoogle(returnTo)
-      : provider === "github"
-        ? await signInWithGitHub(returnTo)
-        : await signInWithApple(returnTo);
-    if (result.error) setFeedback("settings.bindFailed");
-  };
-
   return (
     <PageShell className="settings-shell" title={t("settings.title")} showHeaderTitle backTo="/settings" showNavigation={false}>
       <div className="settings-v2 settings-preferences">
@@ -220,32 +150,8 @@ export function SettingsPreferencesPage() {
               </button>
             </div>
           )}
-          <div className="settings-block">
-            <div className="settings-row settings-row-head">
-              <span className="settings-row-label">{t("settings.binding")}</span>
-            </div>
-            {BINDING_PROVIDERS.map((provider) => (
-              <ProviderRow
-                key={provider.id}
-                service={provider.label}
-                status={bindingStatus(provider.id)}
-                bound={Boolean(user && identities.includes(provider.id))}
-                action={bindingAction}
-                onAction={user ? undefined : () => void bind(provider.id)}
-              />
-            ))}
-          </div>
-          <div className="settings-block">
-            {user ? (
-              <button className="settings-row settings-row-danger" type="button" onClick={() => setConfirmDelete(true)}>
-                <span className="settings-row-label">{t("settings.deleteAccount")}</span>
-              </button>
-            ) : (
-              <button className="settings-row settings-row-danger" type="button" onClick={() => setConfirmClear(true)}>
-                <span className="settings-row-label">{t("settings.clearLocal")}</span>
-              </button>
-            )}
-          </div>
+          {user ? <AccountSecurity key={user.id} user={user} /> :
+            <Link className="settings-row" to="/auth?returnTo=%2Fsettings%2Fpreferences">{t("auth.loginRegister")}</Link>}
         </section>
 
         <section className="settings-group" aria-label={t("settings.general")}>
@@ -253,6 +159,9 @@ export function SettingsPreferencesPage() {
             <span className="settings-row-label">{t("app.language")}</span>
             <LanguageSelect />
           </div>
+          {!user && <button className="settings-row settings-row-danger" type="button" onClick={() => setConfirmClear(true)}>
+            <span className="settings-row-label">{t("settings.clearLocal")}</span>
+          </button>}
           {isIosApp && (
             <>
               <button className="settings-row" type="button" onClick={() => void openPermissions()}>
@@ -303,7 +212,6 @@ export function SettingsPreferencesPage() {
         {user && <button className="logout-button" type="button" onClick={() => void handleSignOut()} disabled={loggingOut}>{loggingOut ? t("settings.signingOut") : t("settings.logout")}</button>}
       </div>
       {confirmClear && <Modal className="settings-confirmation" title={t("settings.clearLocal")} showSparkle={false} showCloseButton={false} onClose={() => setConfirmClear(false)} actions={<><button className="button-soft" type="button" onClick={() => setConfirmClear(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={clearLocalData}>{t("settings.confirm")}</button></>}><p>{t("settings.clearConfirm")}</p></Modal>}
-      {confirmDelete && <Modal className="settings-confirmation" title={t("settings.deleteAccount")} showSparkle={false} showCloseButton={false} onClose={() => { setConfirmDelete(false); setDeleteName(""); }} actions={<><button className="button-soft" type="button" onClick={() => setConfirmDelete(false)}>{t("settings.cancel")}</button><button className="danger-button" type="button" onClick={() => void deleteAccount()}>{t("settings.confirm")}</button></>}><p>{t("settings.deleteConfirm")}</p><input className="text-input" value={deleteName} onChange={(event) => setDeleteName(event.target.value)} placeholder={nickname} /></Modal>}
     </PageShell>
   );
 }

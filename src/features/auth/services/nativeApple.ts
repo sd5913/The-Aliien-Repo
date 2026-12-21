@@ -11,7 +11,7 @@ const AppleSignIn = registerPlugin<{
 
 export async function signInWithNativeApple() {
   const result = await AppleSignIn.authorize();
-  if (result.status === "cancelled") return;
+  if (result.status === "cancelled") return false;
 
   const { identityToken, nonce } = result;
   if (!identityToken || !/^[a-f0-9]{64}$/.test(nonce)) {
@@ -25,4 +25,5 @@ export async function signInWithNativeApple() {
     nonce,
   });
   if (error || !data.session) throw new Error("Apple session exchange failed");
+  return true;
 }

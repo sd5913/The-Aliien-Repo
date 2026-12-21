@@ -32,7 +32,7 @@ export function sendEmailCode(email: string, shouldCreateUser: boolean, nickname
     email,
     options: {
       shouldCreateUser,
-      ...(nickname ? { data: { nickname } } : {}),
+      ...(nickname ? { data: { nickname } } : shouldCreateUser ? { data: { choose_nickname: true } } : {}),
     },
   });
 }
@@ -42,7 +42,7 @@ export function verifyEmailCode(email: string, token: string) {
 }
 
 export function sendPasswordRecoveryEmail(email: string, returnTo = "/") {
-  return supabase.auth.resetPasswordForEmail(email, { redirectTo: authCallbackUrl(returnTo) });
+  return supabase.auth.resetPasswordForEmail(email, { redirectTo: authCallbackUrl(returnTo) + "&mode=reset" });
 }
 
 export function updatePassword(password: string) {

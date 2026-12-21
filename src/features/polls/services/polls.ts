@@ -8,6 +8,7 @@ import { supabase } from "../../../lib/supabase/client";
 import { resolveOptionColors } from "../utils/optionColors";
 
 interface PollRow {
+  comment_mode?: Poll["commentMode"];
   id: string;
   title: string;
   description: string | null;
@@ -55,13 +56,14 @@ function toVoteView(row: VoteRow): Vote {
 }
 
 interface CommentRow {
+  hidden?: boolean;
   id: string; poll_id: string; voter_id: string; nickname: string; avatar: string;
   body: string; option_id: string | null; created_at: string;
 }
 
 function toCommentView(row: CommentRow): PollComment {
   return { id: row.id, voter: { id: row.voter_id, nickname: row.nickname, avatar: row.avatar },
-    text: row.body, optionId: row.option_id ?? undefined, createdAt: row.created_at };
+    hidden: row.hidden, text: row.body, optionId: row.option_id ?? undefined, createdAt: row.created_at };
 }
 
 function toPollView(row: PollRow, votes: VoteRow[], comments: CommentRow[]): Poll {
@@ -81,6 +83,7 @@ function toPollView(row: PollRow, votes: VoteRow[], comments: CommentRow[]): Pol
     description: row.description ?? "",
     createdAt: row.created_at,
     creatorId: row.owner_id ?? undefined,
+    commentMode: row.comment_mode ?? "afterClose",
     isPublic: row.is_public ?? false,
     visibilityReviewedAt: row.visibility_reviewed_at ?? null,
     ...(row.closed_at ? { endsAt: row.closed_at } : {}),
@@ -92,7 +95,7 @@ function toPollView(row: PollRow, votes: VoteRow[], comments: CommentRow[]): Pol
 }
 
 const POLL_SELECT =
-  "id,title,description,status,author_name,owner_id,is_public,visibility_reviewed_at,emoji,created_at,closed_at,poll_options(*)";
+  "comment_mode,id,title,description,status,author_name,owner_id,is_public,visibility_reviewed_at,emoji,created_at,closed_at,poll_options(*)";
 const LEGACY_POLL_SELECT =
   "id,title,description,status,author_name,owner_id,is_public,emoji,created_at,closed_at,poll_options(*)";
 
@@ -234,6 +237,7 @@ export async function fetchPoll(pollId: string, metadataOnly = false): Promise<P
       throw linkError;
     }
     if (!linked) return null;
+    if (linked.deleted) throw new Error("POLL_DELETED");
     const detail = linked as { poll: PollRow; votes: VoteRow[]; comments: CommentRow[] };
     return toPollView(detail.poll, metadataOnly ? [] : detail.votes, metadataOnly ? [] : detail.comments);
   }
@@ -244,7 +248,7 @@ export async function fetchPoll(pollId: string, metadataOnly = false): Promise<P
   const participant = readParticipant();
   const [votesResult, commentsResult, ownResult] = await Promise.all([
     supabase.from("votes").select("id,poll_id,voter_id,ranking,created_at").eq("poll_id", row.id),
-    supabase.from("poll_comments").select("id,poll_id,voter_id,nickname,avatar,body,option_id,created_at").eq("poll_id", row.id),
+    supabase.from("poll_comments").select("id,poll_id,voter_id,nickname,avatar,body,option_id,created_at,hidden").eq("poll_id", row.id),
     participant
       ? supabase.rpc("own_comments", { p_voter_id: participant.id, p_token: "" }).eq("poll_id", row.id)
       : Promise.resolve({ data: [], error: null }),
@@ -262,8 +266,8 @@ export async function fetchPoll(pollId: string, metadataOnly = false): Promise<P
 }
 
 // Atomic RPCs set ownership from auth.uid() and enforce permissions server-side.
-export async function createPoll(poll: Poll): Promise<void> {
-  const { error } = await supabase.rpc("save_poll", { p_poll: poll });
+export async function createPoll(poll: Poll, revision: string): Promise<void> {
+  const { error } = await supabase.rpc("publish_draft", { p_poll: poll, p_revision: revision });
   if (error) throw error;
 }
 
@@ -313,5 +317,10 @@ export async function deleteCommentRemote(commentId: string): Promise<void> {
   const participant = readParticipant();
   const { error } = await supabase.rpc("delete_comment", { p_comment_id: commentId,
     p_voter_id: participant?.id ?? null, p_token: null });
+  if (error) throw error;
+}
+
+export async function moderateComment(id: string, hidden: boolean) {
+  const { error } = await supabase.rpc("moderate_comment", { p_comment_id: id, p_hidden: hidden });
   if (error) throw error;
 }

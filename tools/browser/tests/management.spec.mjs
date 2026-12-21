@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockApp, pollId, optionA, optionB } from './fixtures.mjs';
+import { mockApp, pollId } from './fixtures.mjs';
 
 test('ending requires confirmation and cancel never calls the API', async ({ page }) => {
   const state = await mockApp(page);
@@ -14,17 +14,13 @@ test('ending requires confirmation and cancel never calls the API', async ({ pag
   expect(state.calls.filter((call) => call.name === 'close_poll')).toHaveLength(1);
 });
 
-test('copy publishes a new open poll with fresh option IDs and opens sharing', async ({ page }) => {
-  const state = await mockApp(page, { closed: true });
-  await page.goto(`/create?copy=${pollId}`);
-  await expect(page.getByLabel('投票标题')).toHaveValue('浏览器测试投票');
-  await page.getByRole('button', { name: '建立投票', exact: false }).click();
-  await expect(page.getByRole('dialog', { name: '把选择分享出去' })).toBeVisible();
-  const saved = state.calls.find((call) => call.name === 'save_poll').body.p_poll;
-  expect(saved.id).not.toBe(pollId);
-  expect(saved.options.map((o) => o.id)).not.toContain(optionA);
-  expect(saved.options.map((o) => o.id)).not.toContain(optionB);
-  expect(saved.status).toBe('open'); expect(saved.votes).toEqual([]); expect(saved.comments).toEqual([]);
+test('legacy copy URLs open a blank creation form with public visibility', async ({ page }) => {
+  const state = await mockApp(page);
+  await page.goto('/create?copy=' + pollId);
+  await expect(page.locator('#poll-title')).toHaveValue('');
+  await expect(page.locator('.poll-visibility-choice input')).toBeChecked();
+  await expect(page.locator('.create-submit-footer button')).toBeDisabled();
+  expect(state.calls.some(call => call.name === 'publish_draft')).toBe(false);
 });
 
 test('foreign account never receives the owner menu', async ({ page }) => {
@@ -59,4 +55,98 @@ test('foreign account cannot open result sharing via the creation query', async 
   await expect(page.getByRole('heading', { name: '浏览器测试投票' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: '把选择分享出去' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '分享结果' })).toHaveCount(0);
+});
+
+test('creating a poll persists one draft and restores its privacy and comments', async ({ page }) => {
+  const state = await mockApp(page);
+  await page.goto('/create');
+  await page.locator('#poll-title').fill('午餐');
+  await page.locator('.poll-visibility-choice input').uncheck();
+  await page.locator('#create-poll-form select').last().selectOption('private');
+  await expect.poll(() => state.draft?.content?.commentMode).toBe('private');
+  await page.reload();
+  await expect(page.locator('#poll-title')).toHaveValue('午餐');
+  await expect(page.locator('.poll-visibility-choice input')).not.toBeChecked();
+  await page.getByRole('button', { name: '清空草稿' }).click();
+  await page.locator('.modal-actions .danger-button').click();
+  await expect.poll(() => state.draft?.content).toBeNull();
+  await expect(page.locator('#poll-title')).toHaveValue('');
+});
+
+test('editing reorders stable option IDs and warns on unsaved navigation', async ({ page }) => {
+  const state = await mockApp(page);
+  await page.goto('/create?id=' + pollId);
+  await expect(page.locator('#poll-title')).toHaveValue(state.polls[0].title);
+  await page.getByRole('button', {name:'上移选项'}).click();
+  await expect(page.locator('.option-fields input').first()).toHaveValue('选项乙');
+  await page.locator('.back-link').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.locator('.modal-actions .button-soft').click();
+  await page.locator('.create-submit-footer button').click();
+  await expect.poll(() => state.calls.find(x => x.name === 'save_poll')?.body.p_poll.options[0].name).toBe('选项乙');
+  expect(state.calls.some(x => x.name === 'creation_draft')).toBe(false);
+});
+
+test('guest settings offer login and clear', async ({ page }) => {
+  await mockApp(page, { accountId: null });
+  await page.goto('/settings/preferences');
+  await expect(page.locator('a[href*="/auth?"]')).toBeVisible();
+  await expect(page.locator('.settings-provider-row')).toHaveCount(0);
+  await expect(page.locator('.settings-row-danger')).toBeVisible();
+});
+
+test('publication clears the cloud draft and records a minimal event', async ({ page }) => {
+  const state = await mockApp(page);
+  await page.goto('/create');
+  await page.locator('#poll-title').fill('午餐');
+  await page.locator('.option-fields input').first().fill('米饭');
+  await page.locator('.option-fields input').last().fill('面条');
+  await page.locator('.create-submit-footer button').click();
+  await expect.poll(() => state.calls.find(c => c.name === 'record_flow')?.body).toEqual({p_event:'publish', p_success:true});
+  expect(state.draft.content).toBeNull();
+  expect(state.calls.find(c => c.name === 'publish_draft').body.p_poll.commentMode).toBe('afterClose');
+  await page.goto('/create');
+  await expect(page.locator('#poll-title')).toHaveValue('');
+});
+
+test('a conflicting draft requires a decision before overwriting the other device', async ({ page }) => {
+  const state = await mockApp(page);
+  await page.goto('/create');
+  await page.locator('#poll-title').fill('First');
+  await expect.poll(() => state.draft?.content?.title).toBe('First');
+  state.draft = { ...state.draft, revision: 'other', content: { ...state.draft.content, title: 'Cloud' } };
+  await page.locator('#poll-title').fill('Local');
+  await page.getByRole('button', { name: '加载云端' }).click();
+  await expect(page.locator('#poll-title')).toHaveValue('Cloud');
+  expect(state.draft.content.title).toBe('Cloud');
+});
+
+test('settings show account security and omit the paused deletion action', async ({page}) => {
+  await mockApp(page);
+  await page.goto('/settings/preferences');
+  await expect(page.getByText('账号与安全')).toBeVisible();
+  await expect(page.getByRole('button',{name:/注销/})).toHaveCount(0);
+});
+
+test('owner can hide and restore a comment without changing votes', async ({page}) => {
+  const state = await mockApp(page);
+  state.comments = [{id:'comment-1',poll_id:pollId,voter_id:'someone',body:'理由',nickname:'测试用户',avatar:'🦊',created_at:new Date().toISOString()}];
+  await page.goto('/poll/' + pollId + '/results');
+  await page.getByRole('button',{name:'隐藏',exact:true}).click();
+  await page.getByRole('button',{name:'恢复',exact:true}).click();
+  await expect(page.getByRole('button',{name:'隐藏',exact:true})).toBeVisible();
+  expect(state.calls.filter(c=>c.name==='moderate_comment').map(c=>c.body.p_hidden)).toEqual([true,false]);
+  expect(state.calls.some(c=>c.name==='submit_ballot')).toBe(false);
+});
+
+test('deleted link displays a tombstone and stops polling', async ({page}) => {
+  await page.clock.install();
+  const state = await mockApp(page);
+  state.polls = [];
+  await page.route('**/rpc/get_poll_by_link', route => route.fulfill({json:{deleted:true}}));
+  await page.goto('/poll/' + pollId + '/results');
+  await expect(page.getByText('投票已删除')).toBeVisible();
+  const reads = state.requests.length;
+  await page.clock.fastForward(31000);
+  expect(state.requests.length).toBe(reads);
 });

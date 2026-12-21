@@ -74,14 +74,15 @@ for (const [preference, locale, follow] of [
   });
 }
 
-test('web keeps its Chinese default, three manual options and saved language', async ({ page }) => {
+test('web follows browser preferences until a language is selected', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "languages", { value: ["fr", "zh-CN"] }));
   await launch(page, { ios: false });
   await homePicker(page).click();
   const choices = page.getByRole('dialog').locator('.language-options');
-  await expect(choices.getByRole('button')).toHaveCount(3);
-  await expect(choices.getByRole('button', { pressed: true })).toHaveAccessibleName('中文（简体）');
-  await expect(choices.getByRole('button', { pressed: false })).toHaveText(['English', '한국어']);
-  expect(await saved(page)).toBe('zh-CN');
+  await expect(choices.getByRole('button')).toHaveCount(4);
+  await expect(choices.getByRole('button', { pressed: true })).toHaveAccessibleName('跟随浏览器语言');
+  await expect(choices.getByRole('button', { pressed: false })).toHaveText(['中文（简体）', 'English', '한국어']);
+  expect(await saved(page)).toBeNull();
   await page.getByRole('dialog').getByRole('button', { name: 'English' }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');

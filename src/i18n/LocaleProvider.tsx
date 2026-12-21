@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { formatNumber, translate, type MessageKey, type MessageValues } from "./catalog";
 import { isIosApp } from "../lib/platform";
-import { iosLocale, languageNames, languages, localeStorageKey, readLocalePreference, type Locale, type LocalePreference } from "./locale";
+import { browserLocale, iosLocale, languageNames, languages, localeStorageKey, readLocalePreference, type Locale, type LocalePreference } from "./locale";
 
 function createLocalization(locale: Locale) {
   const plurals = new Intl.PluralRules(locale);
@@ -27,11 +27,18 @@ const LocaleContext = createContext<Localization | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState(() => readLocalePreference(isIosApp));
-  const locale = preference === "system" ? iosLocale(window.bothPlsBundleLocalization) : preference;
+  const [system, setSystem] = useState(() => isIosApp ? iosLocale(window.bothPlsBundleLocalization) : browserLocale(navigator.languages));
+  useLayoutEffect(() => {
+    if (isIosApp) return;
+    const changed = () => setSystem(browserLocale(navigator.languages));
+    window.addEventListener("languagechange", changed);
+    return () => window.removeEventListener("languagechange", changed);
+  }, []);
+  const locale = preference === "system" ? system : preference;
   const messages = useMemo(() => createLocalization(locale), [locale]);
   const localization = useMemo(() => {
     const languageOptions: LanguageOption[] = languages.map(value => ({ value, label: languageNames[value], lang: value }));
-    if (isIosApp) languageOptions.unshift({ value: "system", label: messages.t("app.followIPhoneLanguage"), lang: messages.locale });
+    languageOptions.unshift({ value: "system", label: messages.t(isIosApp ? "app.followIPhoneLanguage" : "app.browser"), lang: messages.locale });
     return { ...messages, preference, setPreference, languageOptions };
   }, [messages, preference]);
 

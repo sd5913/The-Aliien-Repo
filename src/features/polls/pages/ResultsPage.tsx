@@ -1,3 +1,4 @@
+import { moderateComment } from "../services/polls";
 import { usePollTranslation } from "../hooks/usePollTranslation";
 import { PollTranslationControl } from "../components/PollTranslationControl";
 import { useLocale } from "../../../i18n/LocaleProvider";
@@ -30,7 +31,7 @@ function PollResults({ id }: { id: string }) {
   const { t, votes, participants, percent } = useLocale();
   const location = useLocation();
   const navigationType = useNavigationType();
-  const { polls, loading, error, syncError, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
+  const { polls, loading, error, syncError, refresh, deleteComment, updatePoll, removePoll } = usePolls({ pollId: id });
   const navigate = useNavigate();
   const sourcePoll = polls.find((item) => item.id === id);
   const translation = usePollTranslation(sourcePoll);
@@ -89,7 +90,7 @@ function PollResults({ id }: { id: string }) {
     return <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton} loading><LoadingState /></PageShell>;
 
   if (error)
-    return <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton}><p className="settings-feedback" role="alert">{t("poll.loadFailed")}</p></PageShell>;
+    return <PageShell showNavigation={false} title={t("results.heading")} showHeaderTitle headerAction={closeButton}><p className="settings-feedback" role="alert">{t(error.message === "POLL_DELETED" ? "poll.deleted" : "poll.loadFailed")}</p></PageShell>;
 
   if (!poll)
     return (
@@ -114,7 +115,8 @@ function PollResults({ id }: { id: string }) {
   const ownComments = voter.id ? poll.comments.filter((comment) => comment.voter.id === voter.id) : [];
   const voted = poll.votes.some((vote) => vote.voter.id === voter.id);
   const canEditVote = voted || ownComments.length > 0;
-  const allCommentsVisible = !open || owner;
+  const allCommentsVisible = owner || (poll.commentMode !== "private" &&
+    (!open || (voted && poll.commentMode === "afterVote")));
   const visibleComments = allCommentsVisible ? poll.comments : ownComments;
   const validTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
 
@@ -127,7 +129,7 @@ function PollResults({ id }: { id: string }) {
         <PollTranslationControl translation={translation} />
         <p>{participants(poll.votes.length)}</p>
       </div>
-      {syncError && <p className="field-hint" role="status">{t("results.syncFailed")}</p>}
+      {syncError && <p className="field-hint" role="status">{t("results.syncFailed")} <button type="button" onClick={() => void refresh()}>{t("common.retry")}</button></p>}
       <LiquidResults pollId={poll.id} options={poll.options} counts={counts} />
       <section className="results-card" aria-label={t("results.breakdown")}>
         <div className="result-option-list">
@@ -151,7 +153,7 @@ function PollResults({ id }: { id: string }) {
           </p>
         )}
       </section>
-      {(allCommentsVisible || visibleComments.length > 0) && (
+      {poll.commentMode !== "off" && (allCommentsVisible || visibleComments.length > 0) && (
         <section className="comments-section">
           <div className="section-title-row">
             <div>
@@ -163,11 +165,20 @@ function PollResults({ id }: { id: string }) {
             </div>
           </div>
           <CommentList comments={visibleComments} options={poll.options} isPollOwner={owner}
-            onDelete={owner ? setDeletingComment : undefined} />
+            currentVoterId={voter.id} onDelete={setDeletingComment}
+            onModerate={owner ? async comment => {
+              if (commentBusy) return;
+              setCommentBusy(true);
+              try {
+                await moderateComment(comment.id, !comment.hidden);
+                await refresh();
+              } catch { setCommentFeedback("comment.saveFailed"); }
+              finally { setCommentBusy(false); }
+            } : undefined} />
         </section>
       )}
       {!open && ownComments.length > 0 && !owner && <p className="empty-inline">{t("results.locked")}</p>}
-      {!owner && (open || ownComments.length > 0) && (
+      {!owner && open && (
         <Link
           className="purple-button button-full result-vote-button"
           to={pollPath(poll.id, "vote", returnTo)}

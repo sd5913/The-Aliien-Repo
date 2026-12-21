@@ -17,7 +17,7 @@ test('publishing requires text or an image for every option', async ({ page }) =
   await expect(publish).toBeDisabled();
   await page.getByRole('button', { name: '删除选项 3' }).click();
   await expect(publish).toBeEnabled();
-  expect(state.calls.some(call => call.name === 'save_poll')).toBe(false);
+  expect(state.calls.some(call => call.name === 'publish_draft')).toBe(false);
 });
 
 test('image upload previews the photo and removal only clears the form reference', async ({ page }) => {

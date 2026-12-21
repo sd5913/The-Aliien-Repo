@@ -12,14 +12,16 @@ test('signed-in account votes without opening the participant login page', async
 test('new private polls appear in the creator’s personal list and stay out of recent', async ({ page }) => {
   const state = await mockApp(page);
   await page.goto('/create');
-  await expect(page.getByRole('checkbox', { name: '公开投票', exact: false })).not.toBeChecked();
+  const listed = page.getByRole('checkbox', { name: '公开投票', exact: false });
+  await expect(listed).toBeChecked();
+  await listed.uncheck();
   await page.getByLabel('投票标题').fill('仅自己可见的投票');
   await page.getByLabel('选项 1 名称').fill('披萨');
   await page.getByLabel('选项 2 名称').fill('寿司');
   await page.getByRole('button', { name: '发起投票', exact: true }).click();
   const share = page.getByRole('dialog', { name: '把选择分享出去' });
   await expect(share.getByRole('img', { name: /仅自己可见的投票/ })).toBeVisible();
-  expect(state.calls.find((call) => call.name === 'save_poll')?.body.p_poll.isPublic).toBe(false);
+  expect(state.calls.find((call) => call.name === 'publish_draft')?.body.p_poll.isPublic).toBe(false);
   await page.getByRole('button', { name: '关闭分享' }).click();
   await page.goto('/');
   await page.getByRole('tab', { name: '最近', exact: true }).click();

@@ -65,7 +65,7 @@ test.describe('deadline selection', () => {
     await picker.getByRole('button', { name: '取消', exact: true }).click();
     await page.getByRole('button', { name: '发起投票', exact: true }).click();
     await expect(page).toHaveURL(url => url.searchParams.get('share') === '1');
-    const saved = state.calls.find(({ name }) => name === 'save_poll').body.p_poll;
+    const saved = state.calls.find(({ name }) => name === 'publish_draft').body.p_poll;
     expect(saved.endsAt).toBe('2026-12-02T16:05:00.000Z');
 
     await page.goto('/create?id=' + saved.id);
